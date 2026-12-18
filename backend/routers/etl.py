@@ -5,12 +5,12 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.deps import ADMIN, ANALYST, get_db, require_roles
 from backend.schemas import ErrorRowOut, LoadOut
-from db.models import AppUser, EtlErrorRow, EtlLoadLog
+from db.models import AppUser, DimDate, EtlErrorRow, EtlLoadLog, FactSales
 from db.session import DATA_DIR
 from etl.pipeline import LoadFailed, run_load
 
@@ -26,9 +26,9 @@ def list_loads(
     limit: int = 50,
     db: Session = Depends(get_db),
     _: AppUser = Depends(require_roles(ADMIN, ANALYST)),
-) -> list[EtlLoadLog]:
+) -> list[LoadOut]:
     query = select(EtlLoadLog).order_by(EtlLoadLog.load_id.desc()).limit(min(limit, 500))
-    return list(db.scalars(query))
+    return with_sales_period(db, list(db.scalars(query)))
 
 
 @router.get("/loads/{load_id}/errors", response_model=list[ErrorRowOut])
@@ -48,7 +48,7 @@ def import_file(
     file: UploadFile,
     db: Session = Depends(get_db),
     user: AppUser = Depends(require_roles(ANALYST)),
-) -> EtlLoadLog:
+) -> LoadOut:
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
@@ -69,4 +69,23 @@ def import_file(
     except LoadFailed as error:
         # The failed load is in the log and the error report; tell the user why right away.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
-    return db.get(EtlLoadLog, load_id)
+    return with_sales_period(db, [db.get(EtlLoadLog, load_id)])[0]
+
+
+def with_sales_period(db: Session, loads: list[EtlLoadLog]) -> list[LoadOut]:
+    """Attach the first and last sale date each load put in fact_sales (one grouped query)."""
+    ids = [load.load_id for load in loads]
+    periods = {}
+    if ids:
+        rows = db.execute(
+            select(FactSales.load_id, func.min(DimDate.full_date), func.max(DimDate.full_date))
+            .join(DimDate, DimDate.date_key == FactSales.date_key)
+            .where(FactSales.load_id.in_(ids))
+            .group_by(FactSales.load_id)
+        )
+        periods = {load_id: (first, last) for load_id, first, last in rows}
+    result = []
+    for load in loads:
+        first, last = periods.get(load.load_id, (None, None))
+        result.append(LoadOut.model_validate(load).model_copy(update={"sales_from": first, "sales_to": last}))
+    return result

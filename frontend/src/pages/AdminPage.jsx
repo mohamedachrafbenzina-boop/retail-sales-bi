@@ -13,7 +13,7 @@ import { PageHeader } from '../components/PageHeader'
 import { useToast } from '../components/Toast'
 import { ROLES } from '../config/navigation'
 import { apiFetch } from '../lib/api'
-import { formatDateTime, formatInteger } from '../lib/format'
+import { formatDateTime, formatInteger, formatPeriod } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 
 const EMPTY_USER = { username: '', full_name: '', role: 'manager', password: '' }
@@ -168,7 +168,8 @@ export default function AdminPage() {
 
   const loadColumns = [
     { key: 'file_name', header: 'File', className: 'font-medium' },
-    { key: 'started_at', header: 'Started', render: (l) => formatDateTime(l.started_at), className: 'text-muted' },
+    { key: 'sales_from', header: 'Sales period', render: (l) => formatPeriod(l.sales_from, l.sales_to) },
+    { key: 'started_at', header: 'Imported', render: (l) => formatDateTime(l.started_at), className: 'text-muted' },
     { key: 'status', header: 'Status', render: (l) => <LoadStatusBadge status={l.status} /> },
     { key: 'rows_read', header: 'Read', align: 'right', render: (l) => formatInteger(l.rows_read) },
     { key: 'rows_loaded', header: 'Loaded', align: 'right', render: (l) => formatInteger(l.rows_loaded) },
@@ -193,7 +194,7 @@ export default function AdminPage() {
           icon={problemLoads ? CircleAlert : Activity}
           loading={loads.loading}
           value={formatInteger(problemLoads)}
-          detail={problemLoads ? 'Failed or partial' : 'All loads healthy'}
+          detail={problemLoads ? 'Not loaded, or with rejected rows' : 'All loads healthy'}
         />
       </KpiGrid>
 

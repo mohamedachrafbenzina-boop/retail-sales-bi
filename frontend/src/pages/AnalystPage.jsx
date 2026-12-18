@@ -11,7 +11,7 @@ import { KpiCard, KpiGrid } from '../components/KpiCard'
 import { PageHeader } from '../components/PageHeader'
 import { useToast } from '../components/Toast'
 import { apiFetch } from '../lib/api'
-import { formatDateTime, formatInteger } from '../lib/format'
+import { formatDateTime, formatInteger, formatPeriod } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 
 const ACCEPTED = ['.csv', '.xlsx']
@@ -178,7 +178,9 @@ function ErrorReport({ loads, selectedId, onSelect }) {
             >
               {loads.map((l) => (
                 <option key={l.load_id} value={l.load_id}>
-                  {l.file_name} · {formatDateTime(l.started_at)}
+                  {l.file_name}
+                  {l.sales_from ? ` · sales ${formatPeriod(l.sales_from, l.sales_to)}` : ''} · imported{' '}
+                  {formatDateTime(l.started_at)}
                 </option>
               ))}
             </SelectField>
@@ -243,7 +245,7 @@ export default function AnalystPage() {
           icon={FileCheck2}
           loading={loads.loading}
           value={last ? <LoadStatusBadge status={last.status} /> : '—'}
-          detail={last ? formatDateTime(last.started_at) : 'Nothing imported yet'}
+          detail={last ? `Imported ${formatDateTime(last.started_at)}` : 'Nothing imported yet'}
         />
       </KpiGrid>
 

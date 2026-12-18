@@ -19,3 +19,18 @@ export const formatInteger = (value) => (isMissing(value) ? '—' : integer.form
 export const formatPercent = (value) => (isMissing(value) ? '—' : percent.format(value))
 export const formatDecimal = (value, digits = 2) => (isMissing(value) ? '—' : Number(value).toFixed(digits))
 export const formatDateTime = (value) => (value ? dateTime.format(new Date(value)) : '—')
+
+const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+const dayMonthYear = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
+
+// Sales period of a load: "Jun 2025" for a whole month, otherwise "3 Jun 2025 – 5 Jul 2025".
+export function formatPeriod(from, to) {
+  if (!from || !to) return '—'
+  const start = new Date(from)
+  const end = new Date(to)
+  const sameMonth = start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth()
+  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate()
+  if (sameMonth && start.getUTCDate() === 1 && end.getUTCDate() === lastDay) return monthYear.format(start)
+  if (from === to) return dayMonthYear.format(start)
+  return `${dayMonthYear.format(start)} – ${dayMonthYear.format(end)}`
+}

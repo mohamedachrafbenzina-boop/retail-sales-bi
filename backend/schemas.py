@@ -1,6 +1,6 @@
 """Request and response shapes (what the frontend sends and receives)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -54,6 +54,9 @@ class LoadOut(BaseModel):
     rows_read: int
     rows_loaded: int
     rows_rejected: int
+    # First and last sale date among the rows this load put in fact_sales (None if none).
+    sales_from: date | None = None
+    sales_to: date | None = None
 
 
 class ErrorRowOut(BaseModel):
