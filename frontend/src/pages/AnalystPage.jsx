@@ -14,7 +14,7 @@ import { apiFetch } from '../lib/api'
 import { formatDateTime, formatInteger } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 
-const ACCEPTED = ['.csv', '.xlsx', '.xls']
+const ACCEPTED = ['.csv', '.xlsx']
 const MAX_BYTES = 50 * 1024 * 1024
 
 // Plain-language names for etl_error_row.error_type.
@@ -23,7 +23,8 @@ const ERROR_TYPES = {
   missing_field: { label: 'Missing field', help: 'A required value is empty.' },
   invalid_date: { label: 'Invalid date', help: 'The date doesn’t exist or isn’t YYYY-MM-DD.' },
   negative_quantity: { label: 'Negative quantity', help: 'Quantity below zero on a sale that isn’t a return.' },
-  invalid_number: { label: 'Invalid number', help: 'Text where a number was expected.' },
+  invalid_number: { label: 'Invalid number', help: 'Text where a number was expected, or a value that can’t be right.' },
+  file_error: { label: 'File problem', help: 'The whole file was rejected (missing columns, unreadable, failed check).' },
 }
 const errorLabel = (type) => ERROR_TYPES[type]?.label ?? type
 
@@ -69,6 +70,8 @@ function ImportCard({ onImported }) {
       onImported(load.load_id)
     } catch (error) {
       toast.error('Import failed', error.message)
+      // A rejected file is still recorded as a failed load: show it in the report.
+      if (error.status === 422) onImported(null)
     } finally {
       setUploading(false)
     }

@@ -39,6 +39,7 @@ Open `.env`: put your MySQL password in `DATABASE_URL`, set `JWT_SECRET` and `AD
 ```powershell
 python -m db.init_db                    # creates the retail_bi database, tables and admin account
 python -m scripts.generate_sample_data  # sample sales files in data/generated/
+python -m etl.pipeline data/generated    # load them all into MySQL (about 1 minute)
 ```
 
 **2. Frontend**
@@ -82,7 +83,7 @@ db/
   init_db.py            Creates database, tables and first admin
 etl/
   source_format.py      Columns of a sales file (shared contract)
-  pipeline.py           Import, validate, clean, load  ← to build (R4, R5)
+  pipeline.py           Import, validate, clean, load, reconcile (R4, R5)
 scripts/
   generate_sample_data.py   144 sample files, ~104k lines, 3% dirty on purpose
 docs/
@@ -95,14 +96,28 @@ to `data/generated/`. Same seed, same files on every laptop. About 3% of rows ar
 purpose for the cleaning to catch; `data/generated/_manifest.json` lists how many of each and
 the exact totals `fact_sales` should have after a correct load. Use `--scale 0.1` for a small set.
 
+## Import rules (R4, R5)
+Each row is checked in this order; the first problem found rejects it into the error report:
+
+| error_type | Rejected when |
+|---|---|
+| `missing_field` | A required column is empty |
+| `invalid_date` | `sale_date` isn't a real YYYY-MM-DD date, or `sale_time` isn't HH:MM:SS |
+| `invalid_number` | Text where a number belongs, a negative price/cost/discount, quantity 0, `is_return` not 0/1, a return with positive quantity |
+| `negative_quantity` | Quantity below zero on a sale (returns, `is_return = 1`, must be negative) |
+| `duplicate` | Same `transaction_id` + `product_code` earlier in the file, or already loaded by an earlier import |
+| `file_error` | The whole file: missing columns, unreadable, no rows, or the reconciliation check failed |
+
+A file loads in one transaction: after inserting, the rows and `SUM(sales_amount)` in `fact_sales` for that load must equal the good rows of the file, or nothing is kept. Re-importing a file is safe: every row is rejected as a duplicate. Loading all of `data/generated/` must give exactly the totals in `_manifest.json`.
+
 ## Requirements → code
 | ID | Requirement | Backend | Frontend | Status |
 |---|---|---|---|---|
 | R1 | Log in | `routers/auth.py` | `LoginPage` | ✅ |
 | R2 | Manage users | `routers/users.py` | `AdminPage` | ✅ create, (de)activate · password reset to do |
 | R3 | Data source + load status | `routers/etl.py` `/etl/loads` | `AdminPage` load monitor | 🟡 monitor done, source config to do |
-| R4 | Import sales files | `routers/etl.py` `/etl/import` | `AnalystPage` | 🟡 upload done, `etl/pipeline.py` to build |
-| R5 | Validate, clean, error report | `etl/pipeline.py`, `/etl/loads/{id}/errors` | `AnalystPage` | 🟡 report UI done, cleaning to build |
+| R4 | Import sales files | `routers/etl.py` `/etl/import`, `etl/pipeline.py` | `AnalystPage` | ✅ |
+| R5 | Validate, clean, error report | `etl/pipeline.py`, `/etl/loads/{id}/errors` | `AnalystPage` | ✅ matches the manifest exactly |
 | R6 | Manage dimensions | `routers/dimensions.py` | — | 🟡 read-only API |
 | R7 | Define KPIs | `routers/kpis.py` | — | ✅ formulas + `/kpis/summary` |
 | R8 | Build and publish dashboards | — | `DashboardPage` | 🟡 |

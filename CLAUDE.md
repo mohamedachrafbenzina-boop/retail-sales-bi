@@ -19,7 +19,9 @@ Scope is the 14 MVP requirements (R1–R14) in README.md. Ask before adding anyt
   `lib/api.js` (`apiFetch`), data loading through `lib/useApiData.js`, role → pages in
   `config/navigation.js`.
 - `db/models.py` star schema + users + ETL tables. `db/session.py` connection (reads `.env`).
-- `etl/source_format.py` sales file columns (shared by generator and ETL). `etl/pipeline.py` `run_load()` is still a stub (R4/R5).
+- `etl/source_format.py` sales file columns (shared by generator and ETL). `etl/pipeline.py` `run_load()` validates, cleans, loads and reconciles one file (R4/R5);
+  `python -m etl.pipeline data/generated` loads every sample file. After any change to it, load the
+  sample folder into a fresh DB and check the totals still equal `_manifest.json`.
 
 ## Do not change without asking
 - The MySQL schema (`db/models.py`), `db/init_db.py`, `.env`, the data generator and its manifest.

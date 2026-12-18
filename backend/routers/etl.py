@@ -12,12 +12,12 @@ from backend.deps import ADMIN, ANALYST, get_db, require_roles
 from backend.schemas import ErrorRowOut, LoadOut
 from db.models import AppUser, EtlErrorRow, EtlLoadLog
 from db.session import DATA_DIR
-from etl.pipeline import run_load
+from etl.pipeline import LoadFailed, run_load
 
 router = APIRouter(prefix="/etl", tags=["etl"])
 
 UPLOAD_DIR = DATA_DIR / "uploads"
-ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls"}
+ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 
@@ -65,10 +65,8 @@ def import_file(
         shutil.copyfileobj(file.file, target)
 
     try:
-        load_id = run_load(saved, loaded_by_user_id=user.user_id)
-    except NotImplementedError:
-        raise HTTPException(
-            status.HTTP_501_NOT_IMPLEMENTED,
-            "The file was received, but importing isn't built yet (R4/R5 in etl/pipeline.py).",
-        ) from None
+        load_id = run_load(saved, loaded_by_user_id=user.user_id, file_name=safe_name)
+    except LoadFailed as error:
+        # The failed load is in the log and the error report; tell the user why right away.
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     return db.get(EtlLoadLog, load_id)
