@@ -1,0 +1,35 @@
+import { Navigate, Route, Routes } from 'react-router'
+import { useAuth } from './auth/AuthContext'
+import { RequireRole } from './auth/RequireRole'
+import { AppLayout } from './components/AppLayout'
+import { HOME_BY_ROLE } from './config/navigation'
+import AdminPage from './pages/AdminPage'
+import AnalystPage from './pages/AnalystPage'
+import DashboardPage from './pages/DashboardPage'
+import LoginPage from './pages/LoginPage'
+
+function HomeRedirect() {
+  const { user, status } = useAuth()
+  if (status === 'checking') return null
+  return <Navigate to={user ? HOME_BY_ROLE[user.role] : '/login'} replace />
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireRole>
+            <AppLayout />
+          </RequireRole>
+        }
+      >
+        <Route path="/admin" element={<RequireRole roles={['admin']}><AdminPage /></RequireRole>} />
+        <Route path="/analyst" element={<RequireRole roles={['analyst']}><AnalystPage /></RequireRole>} />
+        <Route path="/dashboard" element={<RequireRole roles={['analyst', 'manager']}><DashboardPage /></RequireRole>} />
+      </Route>
+      <Route path="*" element={<HomeRedirect />} />
+    </Routes>
+  )
+}

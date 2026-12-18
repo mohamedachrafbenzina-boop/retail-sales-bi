@@ -3,22 +3,29 @@
 A Business Intelligence web app for a multi-store retail chain. Sales files (CSV/Excel) are
 imported, cleaned and stored in a star-schema database, then shown as KPI dashboards.
 
-**Stack:** Python · Streamlit · SQLAlchemy · MySQL 8 (managed with MySQL Workbench)
+```
+React frontend (Vite)  ──HTTP/JSON──►  FastAPI backend  ──►  MySQL 8
+ frontend/  :5173                      backend/  :8000        retail_bi
+```
+
+**Stack:** React · Vite · Tailwind CSS · React Router — FastAPI · SQLAlchemy · JWT — MySQL 8
 
 ## Roles
-| Role | Can do |
-|---|---|
-| Admin | Manage users, configure the data source, watch loads |
-| Data Analyst | Import and clean data, manage dimensions, define KPIs, use dashboards |
-| Sales Manager | Use dashboards, filters, comparisons, exports (read-only) |
+| Role | Can do | Pages |
+|---|---|---|
+| Admin | Manage users, watch data loads | `/admin` |
+| Data Analyst | Import and clean data, see error reports, use dashboards | `/analyst`, `/dashboard` |
+| Sales Manager | Use dashboards, filters, comparisons, exports (read-only) | `/dashboard` |
+
+Roles are enforced **on the server**: every API route checks the role in the login token.
+The frontend only hides what a role can't use.
 
 ## Setup (Windows, PowerShell)
 
-**1. Database.** Start your MySQL server (MySQL Workbench, or `net start MySQL80` in an
-admin terminal). If you also have WAMP, run only one MySQL at a time: both use port 3306.
-The `retail_bi` database is created for you in step 3.
+You need Python 3.12+, Node.js 20+, and MySQL 8 running (MySQL Workbench, or
+`net start MySQL80` in an admin terminal). If you also have WAMP, run only one MySQL at a time.
 
-**2. Project.**
+**1. Backend**
 ```powershell
 git clone <repo-url>
 cd retail-sales-bi
@@ -27,79 +34,100 @@ py -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env
 ```
+Open `.env`: put your MySQL password in `DATABASE_URL`, set `JWT_SECRET` and `ADMIN_PASSWORD`.
 
-Open `.env`: put your MySQL password in `DATABASE_URL` and choose an `ADMIN_PASSWORD`.
-
-**3. Create the tables and run.**
 ```powershell
-python -m db.init_db
-streamlit run main.py
+python -m db.init_db                    # creates the retail_bi database, tables and admin account
+python -m scripts.generate_sample_data  # sample sales files in data/generated/
 ```
 
-The app opens at http://localhost:8501. Log in with the admin account from `.env`.
-The tables are now visible in MySQL Workbench under `retail_bi`.
-
-**4. Generate the sample sales files.**
+**2. Frontend**
 ```powershell
-python -m scripts.generate_sample_data
+cd frontend
+npm install
 ```
-This writes 144 files (8 stores × 18 months, about 104k lines) to `data/generated/`.
-Everyone gets the same files (fixed seed). About 3% of rows are broken on purpose
-for the cleaning step to catch; `data/generated/_manifest.json` says how many of
-each kind, and the exact totals `fact_sales` should have after a correct load.
-Use `--scale 0.1` for a small, fast set while developing.
 
-Each teammate has their own local database, so data is not shared. Everyone can
-rebuild the same data from `scripts/generate_sample_data.py`.
+## Run (two terminals)
+
+**Terminal 1, backend** (from the project root, venv activated):
+```powershell
+uvicorn backend.main:app --reload
+```
+API on http://localhost:8000. Interactive API docs: http://localhost:8000/docs
+
+**Terminal 2, frontend:**
+```powershell
+cd frontend
+npm run dev
+```
+App on http://localhost:5173. Log in as `admin` with the password from `.env`.
 
 ## Project structure
 ```
-main.py                 App entry point: login + which pages each role sees
-app/
-  auth.py               Login, password hashing, require_role()
-  ui.py                 Shared UI helpers
-  pages/                One file per page (admin_*, analyst_*, dashboard_*)
+backend/
+  main.py               FastAPI app, CORS, /health
+  security.py           Password hashing (bcrypt), login tokens (JWT)
+  deps.py               DB session, current user, require_roles()
+  schemas.py            Request/response shapes
+  routers/              auth, users, etl, dimensions, kpis
+frontend/
+  src/pages/            LoginPage, AdminPage, AnalystPage, DashboardPage
+  src/components/       Design system: Button, Field, Card, KpiCard, DataTable, Toast...
+  src/config/navigation.js   Which role sees which page
+  src/lib/api.js        All calls to the backend
+  src/index.css         Design tokens (colors, fonts)
 db/
   models.py             All tables (star schema, users, ETL logs)
   session.py            Database connection
-  init_db.py            Creates tables + first admin
+  init_db.py            Creates database, tables and first admin
 etl/
   source_format.py      Columns of a sales file (shared contract)
-  pipeline.py           Import, validate, clean, load
+  pipeline.py           Import, validate, clean, load  ← to build (R4, R5)
 scripts/
-  generate_sample_data.py   Fake sales files for development and demo
+  generate_sample_data.py   144 sample files, ~104k lines, 3% dirty on purpose
 docs/
   data-model.md         Tables and KPI formulas
 ```
 
-## Requirements → code
-| ID | Requirement | Where |
-|---|---|---|
-| R1 | Log in | `app/auth.py`, `app/pages/login.py` ✅ |
-| R2 | Manage users | `app/pages/admin_users.py` |
-| R3 | Data source + load status | `app/pages/admin_data_source.py` |
-| R4 | Import sales files | `app/pages/analyst_import.py`, `etl/pipeline.py` |
-| R5 | Validate, clean, error report | `etl/pipeline.py`, `app/pages/analyst_error_report.py` |
-| R6 | Manage dimensions | `app/pages/analyst_dimensions.py` |
-| R7 | Define KPIs | `app/pages/analyst_kpis.py`, `docs/data-model.md` |
-| R8 | Build and publish dashboards | `app/pages/dashboard_*.py` |
-| R9 | Executive dashboard | `app/pages/dashboard_executive.py` |
-| R10, R11 | Store ranking, best/worst products | `app/pages/dashboard_stores_products.py` |
-| R12 | Period comparison | `app/pages/dashboard_periods.py` |
-| R13 | Filters | all `dashboard_*` pages |
-| R14 | Export PDF / Excel / CSV | `app/pages/dashboard_export.py` |
+## Sample data
+`python -m scripts.generate_sample_data` writes 144 files (8 stores × 18 months, ~104k lines)
+to `data/generated/`. Same seed, same files on every laptop. About 3% of rows are broken on
+purpose for the cleaning to catch; `data/generated/_manifest.json` lists how many of each and
+the exact totals `fact_sales` should have after a correct load. Use `--scale 0.1` for a small set.
 
-Each unbuilt page shows a checklist of what it needs. Pick one, build it, delete the
-`not_built_yet(...)` call.
+## Requirements → code
+| ID | Requirement | Backend | Frontend | Status |
+|---|---|---|---|---|
+| R1 | Log in | `routers/auth.py` | `LoginPage` | ✅ |
+| R2 | Manage users | `routers/users.py` | `AdminPage` | ✅ create, (de)activate · password reset to do |
+| R3 | Data source + load status | `routers/etl.py` `/etl/loads` | `AdminPage` load monitor | 🟡 monitor done, source config to do |
+| R4 | Import sales files | `routers/etl.py` `/etl/import` | `AnalystPage` | 🟡 upload done, `etl/pipeline.py` to build |
+| R5 | Validate, clean, error report | `etl/pipeline.py`, `/etl/loads/{id}/errors` | `AnalystPage` | 🟡 report UI done, cleaning to build |
+| R6 | Manage dimensions | `routers/dimensions.py` | — | 🟡 read-only API |
+| R7 | Define KPIs | `routers/kpis.py` | — | ✅ formulas + `/kpis/summary` |
+| R8 | Build and publish dashboards | — | `DashboardPage` | 🟡 |
+| R9 | Executive dashboard | `/kpis/summary` | `DashboardPage` | 🟡 KPI cards done, trend chart to do |
+| R10, R11 | Store ranking, best/worst products | to do | placeholders | ❌ |
+| R12 | Period comparison | to do | — | ❌ |
+| R13 | Filters | `/kpis/summary` params | `DashboardPage` | ✅ date, store, category |
+| R14 | Export PDF / Excel / CSV | to do | — | ❌ |
+
+## UI/UX rules (apply to every page)
+1. **Visual hierarchy:** KPI cards at the top, charts in the middle, tables at the bottom.
+2. **One design system:** use the components in `src/components/` and the tokens in
+   `src/index.css` (`bg-surface`, `text-muted`, `bg-brand`...). No Bootstrap, no one-off colors.
+3. **Role-based navigation:** add pages to `src/config/navigation.js` with their roles.
+4. **Loading and empty states:** skeletons while loading (`loading` prop), an `EmptyState`
+   that says why it's empty and what to do.
+5. **Feedback:** inline field errors, toasts after actions, readable error messages
+   (the backend returns `{"detail": "plain sentence"}`).
+6. **Responsive:** check every page at phone width; filters stay usable, nothing scrolls sideways.
 
 ## How we work
 1. Take a task in ClickUp and set yourself as assignee.
-2. Create a branch from `main`: `feature/r4-import`, `feature/r9-executive-dashboard`...
+2. Create a branch from `main`: `feature/r4-import`, `feature/r10-store-ranking`...
 3. Commit often with clear messages.
 4. Open a pull request and paste the ClickUp task link. Someone else reviews it.
-5. Merge into `main` only through a pull request. Never push directly to `main`.
+5. Merge into `main` only through a pull request.
 
-Rules:
-- Every page starts with `require_role(...)`.
-- All KPI numbers come from one shared place, so dashboards never disagree.
-- Never commit `.env`, passwords or generated data files.
+Never commit `.env`, passwords or generated data files.

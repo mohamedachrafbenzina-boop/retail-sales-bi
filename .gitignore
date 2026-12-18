@@ -18,3 +18,11 @@ data/generated/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Uploaded files (backend /etl/import)
+data/uploads/
+
+# Frontend
+node_modules/
+frontend/dist/
+frontend/.env.local
