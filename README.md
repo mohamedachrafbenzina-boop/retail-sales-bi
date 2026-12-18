@@ -39,6 +39,16 @@ streamlit run main.py
 The app opens at http://localhost:8501. Log in with the admin account from `.env`.
 The tables are now visible in MySQL Workbench under `retail_bi`.
 
+**4. Generate the sample sales files.**
+```powershell
+python -m scripts.generate_sample_data
+```
+This writes 144 files (8 stores × 18 months, about 104k lines) to `data/generated/`.
+Everyone gets the same files (fixed seed). About 3% of rows are broken on purpose
+for the cleaning step to catch; `data/generated/_manifest.json` says how many of
+each kind, and the exact totals `fact_sales` should have after a correct load.
+Use `--scale 0.1` for a small, fast set while developing.
+
 Each teammate has their own local database, so data is not shared. Everyone can
 rebuild the same data from `scripts/generate_sample_data.py`.
 
