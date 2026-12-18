@@ -21,11 +21,11 @@ const EMPTY_USER = { username: '', full_name: '', role: 'manager', password: '' 
 // Same rules as the backend (backend/schemas.py UserCreate), checked before sending.
 function validateUser(values) {
   const errors = {}
-  if (values.username.trim().length < 3) errors.username = 'At least 3 characters.'
+  if (values.username.trim().length < 3) errors.username = 'Username: at least 3 characters.'
   else if (!/^[A-Za-z0-9._-]+$/.test(values.username.trim()))
-    errors.username = 'Letters, numbers, dots, dashes and underscores only.'
-  if (!values.full_name.trim()) errors.full_name = 'Enter the person’s name.'
-  if (values.password.length < 8) errors.password = 'At least 8 characters.'
+    errors.username = 'Username: no spaces. Use letters, numbers, dots, dashes or underscores.'
+  if (!values.full_name.trim()) errors.full_name = 'Enter the person’s full name.'
+  if (values.password.length < 8) errors.password = 'Password: at least 8 characters.'
   return errors
 }
 
@@ -44,7 +44,12 @@ function NewUserForm({ onCreated }) {
     event.preventDefault()
     const found = validateUser(values)
     setErrors(found)
-    if (Object.keys(found).length > 0) return
+    if (Object.keys(found).length > 0) {
+      // Never fail silently: say so, and put the cursor on the first field to fix.
+      toast.error('Check the form', Object.values(found).join(' '))
+      event.currentTarget.querySelector('[aria-invalid="true"]')?.focus()
+      return
+    }
 
     setSaving(true)
     try {
@@ -66,7 +71,14 @@ function NewUserForm({ onCreated }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5 lg:items-start">
-      <TextField label="Username" value={values.username} onChange={update('username')} error={errors.username} autoComplete="off" />
+      <TextField
+        label="Username"
+        value={values.username}
+        onChange={update('username')}
+        error={errors.username}
+        hint="No spaces, e.g. sara.ali"
+        autoComplete="off"
+      />
       <TextField label="Full name" value={values.full_name} onChange={update('full_name')} error={errors.full_name} />
       <SelectField label="Role" value={values.role} onChange={update('role')} error={errors.role}>
         {Object.entries(ROLES).map(([value, label]) => (
