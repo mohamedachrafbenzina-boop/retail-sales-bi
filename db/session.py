@@ -18,5 +18,6 @@ DATABASE_URL = os.getenv("DATABASE_URL") or _sqlite_fallback_url
 if DATABASE_URL.startswith("sqlite"):
     DATA_DIR.mkdir(exist_ok=True)
 
-engine = create_engine(DATABASE_URL)
+# pool_pre_ping: MySQL closes idle connections; check before reusing one.
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)

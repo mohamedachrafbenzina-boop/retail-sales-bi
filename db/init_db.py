@@ -1,4 +1,4 @@
-"""Create all tables and the first admin account.
+"""Create the database (MySQL), all tables and the first admin account.
 
 Run from the project root:  python -m db.init_db
 Safe to run again: existing tables and users are left alone.
@@ -7,11 +7,28 @@ Safe to run again: existing tables and users are left alone.
 import os
 import sys
 
-from sqlalchemy import select
+from sqlalchemy import create_engine, make_url, select, text
 
 from app.auth import hash_password
 from db.models import AppUser, Base
 from db.session import DATABASE_URL, SessionLocal, engine
+
+
+def create_database_if_missing() -> None:
+    url = make_url(DATABASE_URL)
+    if url.get_backend_name() != "mysql":
+        return
+    # Connect to a database that always exists, since ours may not yet.
+    server = create_engine(url.set(database="information_schema"))
+    with server.begin() as connection:
+        connection.execute(
+            text(
+                f"CREATE DATABASE IF NOT EXISTS `{url.database}` "
+                "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            )
+        )
+    server.dispose()
+    print(f"Database '{url.database}' ready.")
 
 
 def create_tables() -> None:
@@ -43,5 +60,6 @@ def create_first_admin() -> None:
 
 
 if __name__ == "__main__":
+    create_database_if_missing()
     create_tables()
     create_first_admin()

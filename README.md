@@ -16,10 +16,7 @@ imported, cleaned and stored in a star-schema database, then shown as KPI dashbo
 
 **1. Database.** Start your MySQL server (MySQL Workbench, or `net start MySQL80` in an
 admin terminal). If you also have WAMP, run only one MySQL at a time: both use port 3306.
-In MySQL Workbench, run:
-```sql
-CREATE DATABASE retail_bi;
-```
+The `retail_bi` database is created for you in step 3.
 
 **2. Project.**
 ```powershell
