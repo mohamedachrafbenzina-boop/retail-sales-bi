@@ -1,0 +1,26 @@
+# Who must review a pull request that touches these files.
+# GitHub requests their review automatically, so the person who built a part
+# always knows when someone else changes it. See docs/PROGRESS.md ("Who to tell").
+# When a teammate takes over an area, add their GitHub username on its line.
+
+# Shared foundations: the whole app depends on these
+/db/                         @mohamedachrafbenzina-boop
+/etl/                        @mohamedachrafbenzina-boop
+/backend/deps.py             @mohamedachrafbenzina-boop
+/backend/security.py         @mohamedachrafbenzina-boop
+/backend/routers/auth.py     @mohamedachrafbenzina-boop
+/backend/routers/users.py    @mohamedachrafbenzina-boop
+/backend/routers/etl.py      @mohamedachrafbenzina-boop
+/backend/routers/kpis.py     @mohamedachrafbenzina-boop
+
+# Frontend pieces every page uses
+/frontend/src/components/    @mohamedachrafbenzina-boop
+/frontend/src/index.css      @mohamedachrafbenzina-boop
+/frontend/src/config/        @mohamedachrafbenzina-boop
+/frontend/src/auth/          @mohamedachrafbenzina-boop
+/frontend/src/lib/           @mohamedachrafbenzina-boop
+
+# Pages built so far
+/frontend/src/pages/LoginPage.jsx    @mohamedachrafbenzina-boop
+/frontend/src/pages/AdminPage.jsx    @mohamedachrafbenzina-boop
+/frontend/src/pages/AnalystPage.jsx  @mohamedachrafbenzina-boop

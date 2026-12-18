@@ -1,0 +1,164 @@
+# Progress log
+
+What is built, who built it, where the code is, how it was checked, and **what else breaks or
+changes if you touch it**. Read this before starting a task. Update it in the same pull request
+when you finish one.
+
+Last update: 18 Dec 2026 · `main` at `49aab91`
+
+## Team
+
+| Person | GitHub | Role in the project |
+|---|---|---|
+| Achraf Benzina | @mohamedachrafbenzina-boop | Repo setup, backend, frontend base, import pipeline (Sprint 1) |
+| Syrine Dahmen | _(add when invited)_ | ClickUp planning: user stories and sprints |
+| Rahma Haouas Zahwanie | _(add when invited)_ | ClickUp planning: subtasks |
+
+## Status at a glance
+
+| Req | What | Status | Done by |
+|---|---|---|---|
+| R1 | Log in (3 roles) | ✅ | Achraf |
+| R2 | Manage users | 🟡 create + (de)activate ✅ · **edit form and password reset open** | Achraf |
+| R3 | Data source + load status | 🟡 load monitor ✅ · **source settings open** | Achraf |
+| R4 | Import sales files (CSV / Excel) | ✅ | Achraf |
+| R5 | Validate, clean, error report, reconciliation | ✅ bad rows rejected · "correct invalid data" open | Achraf |
+| R6 | Manage dimensions (stores, products) | 🟡 read-only API · **edit open** | Achraf (API) |
+| R7 | Define KPIs | ✅ formulas + `/kpis/summary` · KPI page open | Achraf |
+| R8 | Build and publish dashboards | ⬜ open | |
+| R9 | Executive dashboard | 🟡 KPI cards ✅ · **trend chart open** | Achraf (cards) |
+| R10, R11 | Store ranking, best/worst products | ⬜ open (placeholders on dashboard) | |
+| R12 | Period comparison | ⬜ open | |
+| R13 | Filters | ✅ date, store, category | Achraf |
+| R14 | Export PDF / Excel / CSV | ⬜ open | |
+| — | Audit log | ⬜ **out of scope** in the project brief; decide as a team | |
+
+## ClickUp ↔ code (Sprint 1)
+
+| ClickUp task | Status | Subtasks done |
+|---|---|---|
+| Admin login | ✅ complete | 5/5 |
+| Data Analyst login | ✅ complete | 5/5 |
+| Sales Manager login | ✅ complete | 5/5 |
+| Import sales data from CSV/Excel | ✅ complete | 6/6 |
+| Manage users (create, edit, deactivate, reset password) | 🟡 to do | 5/6: **Implement user editing** open; password reset not a subtask yet |
+| Validate and clean data + error report | 🟡 to do | 5/6: **Correct invalid data** open |
+| View audit logs | ⬜ to do | 0/5 (out of scope, see above) |
+
+Sprint 2 (KPIs, dashboard, rankings, periods, export, testing, docs): not started except the KPI
+API and dashboard filters listed above.
+
+---
+
+## What was built, in order
+
+All on 18 Dec 2026 by Achraf Benzina (with Claude Code). Each line is a commit on `main`.
+
+| Commit | What |
+|---|---|
+| `98b7058` | Project base: star schema, users, ETL tables, first login |
+| `7529a16` | Database switched to **MySQL 8** (the team uses MySQL Workbench) |
+| `367a001` | `python -m db.init_db` creates the `retail_bi` database itself |
+| `8c7d8e9` | Sample data generator: 144 files, 3% bad rows on purpose, `_manifest.json` with the expected totals |
+| `36b8208` | Streamlit replaced by **React (Vite) frontend + FastAPI backend**; login, roles, users, KPI API, design system |
+| `1602102` | **Import pipeline (R4/R5)**: validate, clean, load, reconcile |
+| `9859077` | Add-user form says clearly why it won't submit |
+| `49aab91` | Load tables show each file's sales period; statuses in plain words |
+
+---
+
+## Details per feature
+
+### 1. Database (star schema)
+- **What:** `fact_sales` (one row per product line of a receipt) + `dim_date`, `dim_store`, `dim_product`;
+  `app_user`; `etl_load_log` (one row per imported file); `etl_error_row` (each rejected row and why); `data_source` (R3, not used yet).
+- **Code:** `db/models.py`, connection in `db/session.py`, setup in `db/init_db.py`. Formulas in `docs/data-model.md`.
+- **⚠️ Affects everyone.** Changing a table changes the import, every API and every dashboard.
+  **Ask the team first.** Avoid MySQL reserved words as column names (we hit `row_number`).
+
+### 2. Login and roles (R1) — ClickUp: Admin / Analyst / Manager login
+- **What:** one login page for all 3 roles. Each role lands on its own page and only sees its own menu:
+  Admin → Users & loads · Data Analyst → Import & errors + Executive dashboard · Sales Manager → Executive dashboard.
+- **How:** passwords hashed with bcrypt; login returns a JWT token (8 h); **every API route checks the role on the server**.
+- **Code:** `backend/routers/auth.py`, `backend/security.py`, `backend/deps.py` (`require_roles`),
+  `frontend/src/pages/LoginPage.jsx`, `frontend/src/auth/`, `frontend/src/config/navigation.js`.
+- **Tested:** 55 API checks (wrong password, unknown user, deactivated user, missing/fake token, every role × every endpoint) + browser.
+- **⚠️ If you add a page:** add it to `config/navigation.js` with its roles, and wrap it in `RequireRole`.
+  **If you add an API route:** protect it with `Depends(require_roles(...))`. Never rely on hiding a button.
+
+### 3. User management (R2) — ClickUp: Manage users
+- **Done:** add-user form + users table on `/admin`; `POST /users`, `PATCH /users/{id}` (activate/deactivate).
+  Rules: username 3–50 characters, no spaces (`letters numbers . - _`), full name required, password ≥ 8, role one of 3.
+  An admin can't deactivate or demote themself. Duplicate username → "username is taken".
+- **Code:** `frontend/src/pages/AdminPage.jsx`, `backend/routers/users.py`, `backend/schemas.py` (`UserCreate`, `UserUpdate`).
+- **Open:** *Implement user editing*: the backend `PATCH /users/{id}` **already accepts `full_name` and `role`**; only an Edit button/form is missing.
+  *Password reset*: not started; add a field to `UserUpdate` or a new route, then a button on `/admin`.
+- **⚠️ The validation rules live in two places**: `validateUser()` in `AdminPage.jsx` and `UserCreate` in `backend/schemas.py`. Change both together.
+
+### 4. Import (R4) — ClickUp: Import sales data
+- **What:** on `/analyst` a Data Analyst drops a `.csv` or `.xlsx` file (≤ 50 MB). It is saved to `data/uploads/`
+  (not in git) and loaded by the pipeline. A toast says how many rows were loaded and rejected.
+- **Code:** `backend/routers/etl.py` (`POST /etl/import`), `etl/pipeline.py` (`run_load`), `frontend/src/pages/AnalystPage.jsx`.
+- **Load everything at once:** `python -m etl.pipeline data/generated` (about 1 minute).
+- **⚠️ The file columns are a contract** in `etl/source_format.py`, shared by the generator and the import. Change it in that one place, and re-run both.
+
+### 5. Validation, cleaning, error report, reconciliation (R5) — ClickUp: Validate and clean data
+- **What:** each row is checked; the first problem rejects it into the error report:
+
+  | Type | Rejected when |
+  |---|---|
+  | `missing_field` | a required column is empty |
+  | `invalid_date` | not a real YYYY-MM-DD date, or a bad HH:MM:SS time |
+  | `invalid_number` | text where a number belongs, negative price/cost/discount, quantity 0, bad `is_return` |
+  | `negative_quantity` | quantity below zero on a sale (returns must be negative) |
+  | `duplicate` | same transaction + product twice in the file, or already loaded before |
+  | `file_error` | whole file: missing columns, unreadable, no rows, failed reconciliation |
+
+- **Reconciliation:** after inserting, the database totals for that load must equal the file's good rows, or **nothing is kept**.
+  Re-importing a file loads 0 rows (all duplicates), so totals never double.
+- **Error report:** `/analyst` shows, per load, the count of each error type and every rejected row (line, reason, original text).
+  `/admin` shows the load monitor with each file's sales period and status
+  (**Loaded** / **Loaded, some rows rejected** / **Not loaded**).
+- **Tested:** loading all 144 sample files into an empty database gives exactly `_manifest.json`:
+  **101,213 rows, quantity 144,102, sales 1,490,010.61 TND**, and the exact count of each error type
+  (duplicate 1,126 · missing_field 585 · invalid_date 486 · negative_quantity 436 · invalid_number 442).
+- **Open:** *Correct invalid data*: rows are rejected, not fixed. If you add fixing (e.g. `15/03/2026` → `2026-03-15`),
+  do it in `validate()` in `etl/pipeline.py`, and update the expected numbers, because the manifest assumes rejection.
+- **⚠️ Dashboards read only `fact_sales`.** Any change to what gets loaded changes every KPI.
+
+### 6. KPIs and executive dashboard (R7, R9, R13)
+- **Done:** `GET /kpis/summary` (revenue, gross margin, margin %, quantity, transactions, average basket,
+  units per transaction, return rate) with filters date from/to, store, category, product; `GET /kpis/definitions`.
+  `/dashboard` shows 4 KPI cards and the filters.
+- **Code:** `backend/routers/kpis.py`, `frontend/src/pages/DashboardPage.jsx`.
+- **Open:** trend chart (R9), store/product rankings (R10–R11), period comparison (R12), publish (R8), export (R14): placeholders are already on the dashboard.
+- **⚠️ KPI formulas live only in `backend/routers/kpis.py`** (and `docs/data-model.md`). Charts and exports must call the API, never recompute.
+  Whoever builds charts and whoever builds rankings both edit `DashboardPage.jsx`: agree who owns which section, or put each in its own component file.
+
+### 7. Design system (UI/UX rules)
+- **What:** shared components (`Button`, `Field`, `Card`, `KpiCard`, `DataTable`, `EmptyState`, `Skeleton`, `Toast`, `Badge`…) and color tokens.
+- **Code:** `frontend/src/components/`, tokens in `frontend/src/index.css`.
+- **⚠️ Changing a shared component changes every page.** Use the tokens (`bg-surface`, `text-muted`, `bg-brand`…), never raw Tailwind colors.
+
+---
+
+## Who to tell before you change something
+
+| If you change… | It affects… | Tell |
+|---|---|---|
+| `db/models.py` | import, every API, every dashboard | whole team |
+| `etl/source_format.py` | generator **and** import | Achraf |
+| `etl/pipeline.py` | every number on every dashboard | Achraf |
+| `backend/deps.py`, `backend/security.py`, `routers/auth.py` | login and permissions for everyone | Achraf |
+| `backend/routers/kpis.py` | dashboard, charts, rankings, export | Achraf + whoever owns charts/export |
+| `frontend/src/components/*`, `index.css` | every page | whole team |
+| `frontend/src/config/navigation.js` | who sees which page | Achraf |
+| `frontend/src/pages/DashboardPage.jsx` | charts, rankings, periods all live here | owners of R9–R12 |
+
+GitHub enforces part of this: `.github/CODEOWNERS` asks the owner to review any pull request that touches their files.
+
+## Checks to run before a pull request
+```powershell
+cd frontend; npm run lint; npm run build; cd ..
+python -m etl.pipeline data/generated   # on a fresh database: totals must equal _manifest.json
+```

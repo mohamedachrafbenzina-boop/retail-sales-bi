@@ -139,10 +139,15 @@ A file loads in one transaction: after inserting, the rows and `SUM(sales_amount
 6. **Responsive:** check every page at phone width; filters stay usable, nothing scrolls sideways.
 
 ## How we work
+**Start by reading [`docs/PROGRESS.md`](docs/PROGRESS.md)**: what is done, by whom, where the code is,
+and who to tell before you change something that other work depends on.
+
 1. Take a task in ClickUp and set yourself as assignee.
 2. Create a branch from `main`: `feature/r4-import`, `feature/r10-store-ranking`...
 3. Commit often with clear messages.
 4. Open a pull request and paste the ClickUp task link. Someone else reviews it.
-5. Merge into `main` only through a pull request.
+5. Merge into `main` only through a pull request. GitHub asks the owner of any file you touched
+   to review (`.github/CODEOWNERS`).
+6. In the same pull request, add what you built to `docs/PROGRESS.md`.
 
 Never commit `.env`, passwords or generated data files.
