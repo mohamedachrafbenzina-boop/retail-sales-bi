@@ -162,7 +162,7 @@ class EtlErrorRow(Base):
 
     error_id: Mapped[int] = mapped_column(primary_key=True)
     load_id: Mapped[int] = mapped_column(ForeignKey("etl_load_log.load_id"))
-    row_number: Mapped[int]
+    source_line: Mapped[int]  # line number in the source file
     error_type: Mapped[str] = mapped_column(String(50))  # duplicate, missing_field, invalid_date...
     error_message: Mapped[str] = mapped_column(String(500))
     raw_data: Mapped[str] = mapped_column(Text)

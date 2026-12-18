@@ -3,7 +3,7 @@
 A Business Intelligence web app for a multi-store retail chain. Sales files (CSV/Excel) are
 imported, cleaned and stored in a star-schema database, then shown as KPI dashboards.
 
-**Stack:** Python · Streamlit · SQLAlchemy · PostgreSQL (SQLite works for local development)
+**Stack:** Python · Streamlit · SQLAlchemy · MySQL 8 (managed with MySQL Workbench)
 
 ## Roles
 | Role | Can do |
@@ -14,6 +14,14 @@ imported, cleaned and stored in a star-schema database, then shown as KPI dashbo
 
 ## Setup (Windows, PowerShell)
 
+**1. Database.** Start your MySQL server (MySQL Workbench, or `net start MySQL80` in an
+admin terminal). If you also have WAMP, run only one MySQL at a time: both use port 3306.
+In MySQL Workbench, run:
+```sql
+CREATE DATABASE retail_bi;
+```
+
+**2. Project.**
 ```powershell
 git clone <repo-url>
 cd retail-sales-bi
@@ -23,21 +31,19 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Open `.env` and set `ADMIN_PASSWORD`. Leave `DATABASE_URL` empty to use SQLite.
+Open `.env`: put your MySQL password in `DATABASE_URL` and choose an `ADMIN_PASSWORD`.
 
+**3. Create the tables and run.**
 ```powershell
 python -m db.init_db
 streamlit run main.py
 ```
 
 The app opens at http://localhost:8501. Log in with the admin account from `.env`.
+The tables are now visible in MySQL Workbench under `retail_bi`.
 
-### Using PostgreSQL instead of SQLite
-Install PostgreSQL, create a database named `retail_bi`, then in `.env`:
-```
-DATABASE_URL=postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/retail_bi
-```
-and run `python -m db.init_db` again.
+Each teammate has their own local database, so data is not shared. Everyone can
+rebuild the same data from `scripts/generate_sample_data.py`.
 
 ## Project structure
 ```
