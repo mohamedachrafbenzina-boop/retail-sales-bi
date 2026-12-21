@@ -85,7 +85,7 @@ etl/
   source_format.py      Columns of a sales file (shared contract)
   pipeline.py           Import, validate, clean, load, reconcile (R4, R5)
 scripts/
-  generate_sample_data.py   144 sample files, ~104k lines, 3% dirty on purpose
+  generate_sample_data.py   152 sample files, ~110k lines, 3% dirty on purpose
 docs/
   data-model.md         Tables and KPI formulas
 ```
