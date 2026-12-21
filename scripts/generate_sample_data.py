@@ -1,7 +1,7 @@
 """Generate realistic fake sales files, one per store per month, like POS exports.
 
 Run from the project root:
-    python -m scripts.generate_sample_data               # 18 months, about 80k lines
+    python -m scripts.generate_sample_data               # Jun 2025 to 20 Dec 2026, about 105k lines
     python -m scripts.generate_sample_data --scale 0.1   # small and fast, for quick tests
 
 Output in data/generated/ (not committed to Git):
@@ -41,7 +41,8 @@ from etl.source_format import SOURCE_COLUMNS
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data" / "generated"
 
 FIRST_MONTH = date(2025, 6, 1)
-MONTH_COUNT = 18
+MONTH_COUNT = 19
+LAST_SALE_DAY = date(2026, 12, 20)  # the current month stops here, like a live system
 BASE_TRANSACTIONS_PER_DAY = 8
 DIRTY_ROW_RATE = 0.03
 RETURN_RATE = 0.015
@@ -200,6 +201,8 @@ def generate_store_month(rng, store, products, month_start, month_index, scale) 
 
     for day_number in range(1, days_in_month + 1):
         day = month_start.replace(day=day_number)
+        if day > LAST_SALE_DAY:
+            break
         expected = (BASE_TRANSACTIONS_PER_DAY * scale * traffic
                     * WEEKDAY_FACTOR[day.weekday()] * MONTH_FACTOR[day.month]
                     * (1 + trend * month_index))
@@ -319,7 +322,7 @@ def main() -> None:
     manifest = {
         "seed": args.seed,
         "scale": args.scale,
-        "period": f"{month_starts()[0]:%Y-%m} to {month_starts()[-1]:%Y-%m}",
+        "period": f"{month_starts()[0]:%Y-%m-%d} to {LAST_SALE_DAY:%Y-%m-%d}",
         "files": len(files),
         "stores": len(STORES),
         "products": len(products),

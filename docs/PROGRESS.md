@@ -124,9 +124,10 @@ By Achraf Benzina (with Claude Code). Each line is a commit on `main`.
 - **Error report:** `/analyst` shows, per load, the count of each error type and every rejected row (line, reason, original text).
   `/admin` shows the load monitor with each file's sales period and status
   (**Loaded** / **Loaded, some rows rejected** / **Not loaded**).
-- **Tested:** loading all 144 sample files into an empty database gives exactly `_manifest.json`:
-  **101,213 rows, quantity 144,102, sales 1,490,010.61 TND**, and the exact count of each error type
-  (duplicate 1,126 · missing_field 585 · invalid_date 486 · negative_quantity 436 · invalid_number 442).
+- **Tested:** loading all 152 sample files (1 Jun 2025 to 20 Dec 2026) into an empty database gives exactly `_manifest.json`:
+  **106,833 rows, quantity 152,197, sales 1,573,603.67 TND**, and the exact count of each error type
+  (duplicate 1,188 · missing_field 618 · invalid_date 509 · negative_quantity 457 · invalid_number 475).
+  December 2026 was added on 21 Dec so the dashboard has current-month sales; the 144 older files did not change.
 - **Correct invalid data:** in the error report each rejected row has a **Fix** button. The dialog shows the original
   values and highlights the bad one; the analyst edits them and clicks *Load corrected row*
   (`POST /etl/errors/{id}/correct`, `correct_row()` in `etl/pipeline.py`). The row goes through **the same

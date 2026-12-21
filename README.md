@@ -91,8 +91,9 @@ docs/
 ```
 
 ## Sample data
-`python -m scripts.generate_sample_data` writes 144 files (8 stores × 18 months, ~104k lines)
-to `data/generated/`. Same seed, same files on every laptop. About 3% of rows are broken on
+`python -m scripts.generate_sample_data` writes 152 files (8 stores × 19 months, ~110k lines)
+to `data/generated/`. Sales run from 1 June 2025 to 20 December 2026; December stops early, like a
+live system that only has sales up to yesterday. Same seed, same files on every laptop. About 3% of rows are broken on
 purpose for the cleaning to catch; `data/generated/_manifest.json` lists how many of each and
 the exact totals `fact_sales` should have after a correct load. Use `--scale 0.1` for a small set.
 

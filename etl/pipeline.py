@@ -363,10 +363,10 @@ def loaded_keys(db: Session, keys: list[tuple[str, int]]) -> set[tuple[str, int]
     found = set()
     for start in range(0, len(keys), CHUNK):
         chunk = keys[start:start + CHUNK]
-        found.update(db.execute(
+        found.update(tuple(row) for row in db.execute(
             select(FactSales.transaction_id, FactSales.product_key)
             .where(tuple_(FactSales.transaction_id, FactSales.product_key).in_(chunk))
-        ).tuples())
+        ))
     return found
 
 
