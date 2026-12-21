@@ -110,14 +110,16 @@ Each row is checked in this order; the first problem found rejects it into the e
 
 A file loads in one transaction: after inserting, the rows and `SUM(sales_amount)` in `fact_sales` for that load must equal the good rows of the file, or nothing is kept. Re-importing a file is safe: every row is rejected as a duplicate. Loading all of `data/generated/` must give exactly the totals in `_manifest.json`.
 
+A Data Analyst can **fix a rejected row** from the error report: the corrected row goes through the same checks, is loaded into its original load, and the error row is kept with type `corrected`.
+
 ## Requirements → code
 | ID | Requirement | Backend | Frontend | Status |
 |---|---|---|---|---|
 | R1 | Log in | `routers/auth.py` | `LoginPage` | ✅ |
-| R2 | Manage users | `routers/users.py` | `AdminPage` | ✅ create, (de)activate · password reset to do |
+| R2 | Manage users | `routers/users.py` | `AdminPage` | ✅ create, edit, (de)activate, reset password |
 | R3 | Data source + load status | `routers/etl.py` `/etl/loads` | `AdminPage` load monitor | 🟡 monitor done, source config to do |
 | R4 | Import sales files | `routers/etl.py` `/etl/import`, `etl/pipeline.py` | `AnalystPage` | ✅ |
-| R5 | Validate, clean, error report | `etl/pipeline.py`, `/etl/loads/{id}/errors` | `AnalystPage` | ✅ matches the manifest exactly |
+| R5 | Validate, clean, error report, fix rejected rows | `etl/pipeline.py`, `/etl/loads/{id}/errors`, `/etl/errors/{id}/correct` | `AnalystPage` | ✅ matches the manifest exactly |
 | R6 | Manage dimensions | `routers/dimensions.py` | — | 🟡 read-only API |
 | R7 | Define KPIs | `routers/kpis.py` | — | ✅ formulas + `/kpis/summary` |
 | R8 | Build and publish dashboards | — | `DashboardPage` | 🟡 |

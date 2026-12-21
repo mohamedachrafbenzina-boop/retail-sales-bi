@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.deps import ADMIN, get_db, require_roles
-from backend.schemas import UserCreate, UserOut, UserUpdate
+from backend.schemas import PasswordReset, UserCreate, UserOut, UserUpdate
 from backend.security import hash_password
 from db.models import AppUser
 
@@ -60,4 +60,17 @@ def update_user(
     db.refresh(user)
     return user
 
-# TODO(R2): reset a user's password.
+
+@router.post("/{user_id}/password", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(
+    user_id: int,
+    body: PasswordReset,
+    db: Session = Depends(get_db),
+    _: AppUser = Depends(require_roles(ADMIN)),
+) -> None:
+    """The admin sets a new temporary password (the old one stops working at once)."""
+    user = db.get(AppUser, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found.")
+    user.password_hash = hash_password(body.password)
+    db.commit()

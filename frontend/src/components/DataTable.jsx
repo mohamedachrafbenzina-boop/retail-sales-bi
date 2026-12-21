@@ -5,7 +5,9 @@ export function DataTable({ columns, rows, rowKey, loading = false, empty, capti
   if (!loading && rows.length === 0) return empty
 
   return (
-    <div className="overflow-x-auto">
+    // relative: keeps sr-only (absolutely positioned) header text inside the scroll box,
+    // otherwise it widens the whole page on phones.
+    <div className="relative overflow-x-auto">
       <table className="w-full text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="bg-sunken text-xs uppercase tracking-wide text-muted">

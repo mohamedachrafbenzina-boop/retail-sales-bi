@@ -14,11 +14,15 @@ Steps of run_load():
   7. Update the load log: rows read / loaded / rejected, status, finished_at.
 Steps 3 to 7 run in one transaction: a file is loaded completely or not at all.
 
+correct_row() loads one rejected row after the analyst fixed it (same checks as above).
+
 Load a whole folder from the command line (no login needed, loaded_by stays empty):
     python -m etl.pipeline data/generated
 """
 
 import calendar
+import csv
+import io
 import re
 import sys
 from dataclasses import dataclass
@@ -232,8 +236,7 @@ def load_rows(db: Session, load_id: int, table: pd.DataFrame) -> None:
 
     def reject(line: int, raw: dict, error_type: str, message: str) -> None:
         errors.append({"load_id": load_id, "source_line": line, "error_type": error_type,
-                       "error_message": message[:500],
-                       "raw_data": ",".join(raw[c] for c in SOURCE_COLUMNS)})
+                       "error_message": message[:500], "raw_data": raw_data_text(raw)})
 
     raw_by_line = {}
     for index, values in enumerate(table.itertuples(index=False, name=None)):
@@ -379,6 +382,88 @@ def date_row(day: date) -> dict:
         "day_of_week": day.isoweekday(), "day_name": calendar.day_name[day.weekday()],
         "is_weekend": day.isoweekday() >= 6,
     }
+
+
+def raw_data_text(raw: dict[str, str]) -> str:
+    """One rejected row as a CSV line (values with commas or quotes are quoted)."""
+    buffer = io.StringIO()
+    csv.writer(buffer, lineterminator="").writerow(raw[column] for column in SOURCE_COLUMNS)
+    return buffer.getvalue()
+
+
+def parse_raw_data(text: str) -> dict[str, str] | None:
+    """The reverse of raw_data_text(). None if the text isn't one row of SOURCE_COLUMNS."""
+    if not text:
+        return None
+    try:
+        values = next(csv.reader([text]))
+    except (csv.Error, StopIteration):
+        return None
+    if len(values) != len(SOURCE_COLUMNS):
+        return None
+    return dict(zip(SOURCE_COLUMNS, values))
+
+
+# --------------------------------------------------------------- correcting
+
+
+class CorrectionRefused(Exception):
+    """This error row can't be corrected (message written for the user)."""
+
+
+def correct_row(db: Session, error_id: int, values: dict[str, str], corrected_by: str) -> None:
+    """Load one rejected row after the analyst fixed it, in the load it came from.
+
+    The row goes through the same checks as an import (validate + duplicate check). If it
+    passes: it is inserted into fact_sales, the load's counts and status are updated, and
+    the error row is kept as history with error_type "corrected". The caller commits.
+    """
+    error = db.get(EtlErrorRow, error_id, with_for_update=True)
+    if error is None:
+        raise LookupError("Rejected row not found.")
+    if error.error_type == "corrected":
+        raise CorrectionRefused("This row was already corrected and loaded.")
+    if error.error_type == "file_error":
+        raise CorrectionRefused("This was a problem with the whole file, not one row. "
+                                "Fix the file and import it again.")
+    unknown = set(values) - set(SOURCE_COLUMNS)
+    if unknown:
+        raise CorrectionRefused("Unknown columns: " + ", ".join(sorted(unknown)) + ".")
+
+    raw = {column: str(values.get(column, "")).strip() for column in SOURCE_COLUMNS}
+    row = validate(error.source_line, raw)  # RowError: still not valid, nothing changes
+
+    store_keys = ensure_stores(db, [row])
+    product_keys = ensure_products(db, [row])
+    ensure_dates(db, {row.sale_date})
+    if loaded_keys(db, [(row.transaction_id, product_keys[row.product_code])]):
+        raise RowError("duplicate", f"Transaction {row.transaction_id} with product "
+                       f"{row.product_code} is already loaded. Change one of them, or leave "
+                       "this row rejected if it really is a duplicate.")
+
+    db.execute(insert(FactSales), [{
+        "date_key": date_key(row.sale_date), "time_of_day": row.sale_time,
+        "store_key": store_keys[row.store_code], "product_key": product_keys[row.product_code],
+        "transaction_id": row.transaction_id, "quantity": row.quantity,
+        "unit_price": row.unit_price, "discount_amount": row.discount_amount,
+        "sales_amount": row.sales_amount, "cost_amount": row.cost_amount,
+        "is_return": row.is_return, "load_id": error.load_id,
+    }])
+
+    log = db.get(EtlLoadLog, error.load_id, with_for_update=True)
+    log.rows_loaded += 1
+    log.rows_rejected = max(log.rows_rejected - 1, 0)
+    log.status = "success" if log.rows_rejected == 0 else "partial"
+
+    # R5 check, as for an import: the load's rows in fact_sales must match its log.
+    count = db.scalar(select(func.count()).where(FactSales.load_id == error.load_id))
+    if count != log.rows_loaded:
+        raise FileProblem(f"Reconciliation failed: the load log says {log.rows_loaded} rows "
+                          f"but fact_sales has {count}. Nothing was changed.")
+
+    error.error_type = "corrected"
+    error.error_message = (f"Corrected by {corrected_by} on {datetime.now():%Y-%m-%d %H:%M}. "
+                           f"The problem was: {error.error_message}")[:500]
 
 
 def mark_failed(load_id: int, message: str) -> None:

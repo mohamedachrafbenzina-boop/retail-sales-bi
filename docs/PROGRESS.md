@@ -4,7 +4,7 @@ What is built, who built it, where the code is, how it was checked, and **what e
 changes if you touch it**. Read this before starting a task. Update it in the same pull request
 when you finish one.
 
-Last update: 18 Dec 2026 · `main` at `49aab91`
+Last update: 21 Dec 2026
 
 ## Team
 
@@ -19,10 +19,10 @@ Last update: 18 Dec 2026 · `main` at `49aab91`
 | Req | What | Status | Done by |
 |---|---|---|---|
 | R1 | Log in (3 roles) | ✅ | Achraf |
-| R2 | Manage users | 🟡 create + (de)activate ✅ · **edit form and password reset open** | Achraf |
+| R2 | Manage users | ✅ create, edit, (de)activate, reset password | Achraf |
 | R3 | Data source + load status | 🟡 load monitor ✅ · **source settings open** | Achraf |
 | R4 | Import sales files (CSV / Excel) | ✅ | Achraf |
-| R5 | Validate, clean, error report, reconciliation | ✅ bad rows rejected · "correct invalid data" open | Achraf |
+| R5 | Validate, clean, error report, reconciliation | ✅ incl. fixing rejected rows | Achraf |
 | R6 | Manage dimensions (stores, products) | 🟡 read-only API · **edit open** | Achraf (API) |
 | R7 | Define KPIs | ✅ formulas + `/kpis/summary` · KPI page open | Achraf |
 | R8 | Build and publish dashboards | ⬜ open | |
@@ -41,8 +41,8 @@ Last update: 18 Dec 2026 · `main` at `49aab91`
 | Data Analyst login | ✅ complete | 5/5 |
 | Sales Manager login | ✅ complete | 5/5 |
 | Import sales data from CSV/Excel | ✅ complete | 6/6 |
-| Manage users (create, edit, deactivate, reset password) | 🟡 to do | 5/6: **Implement user editing** open; password reset not a subtask yet |
-| Validate and clean data + error report | 🟡 to do | 5/6: **Correct invalid data** open |
+| Manage users (create, edit, deactivate, reset password) | ✅ code done (mark in ClickUp) | 6/6 |
+| Validate and clean data + error report | ✅ code done (mark in ClickUp) | 6/6 |
 | View audit logs | ⬜ to do | 0/5 (out of scope, see above) |
 
 Sprint 2 (KPIs, dashboard, rankings, periods, export, testing, docs): not started except the KPI
@@ -52,7 +52,7 @@ API and dashboard filters listed above.
 
 ## What was built, in order
 
-All on 18 Dec 2026 by Achraf Benzina (with Claude Code). Each line is a commit on `main`.
+By Achraf Benzina (with Claude Code). Each line is a commit on `main`.
 
 | Commit | What |
 |---|---|
@@ -64,6 +64,8 @@ All on 18 Dec 2026 by Achraf Benzina (with Claude Code). Each line is a commit o
 | `1602102` | **Import pipeline (R4/R5)**: validate, clean, load, reconcile |
 | `9859077` | Add-user form says clearly why it won't submit |
 | `49aab91` | Load tables show each file's sales period; statuses in plain words |
+| `f6eda94` | This progress log, CODEOWNERS, pull request template |
+| 21 Dec | **Sprint 1 closed:** edit user + reset password (R2), fix and load rejected rows (R5), shared `Dialog` component |
 
 ---
 
@@ -87,12 +89,15 @@ All on 18 Dec 2026 by Achraf Benzina (with Claude Code). Each line is a commit o
   **If you add an API route:** protect it with `Depends(require_roles(...))`. Never rely on hiding a button.
 
 ### 3. User management (R2) — ClickUp: Manage users
-- **Done:** add-user form + users table on `/admin`; `POST /users`, `PATCH /users/{id}` (activate/deactivate).
+- **Done:** add-user form + users table on `/admin`; `POST /users`, `PATCH /users/{id}` (name, role, activate/deactivate),
+  `POST /users/{id}/password` (admin sets a new temporary password; the old one stops working at once).
+  **Edit** button on each user opens a dialog: full name, role, optional new password.
   Rules: username 3–50 characters, no spaces (`letters numbers . - _`), full name required, password ≥ 8, role one of 3.
   An admin can't deactivate or demote themself. Duplicate username → "username is taken".
 - **Code:** `frontend/src/pages/AdminPage.jsx`, `backend/routers/users.py`, `backend/schemas.py` (`UserCreate`, `UserUpdate`).
-- **Open:** *Implement user editing*: the backend `PATCH /users/{id}` **already accepts `full_name` and `role`**; only an Edit button/form is missing.
-  *Password reset*: not started; add a field to `UserUpdate` or a new route, then a button on `/admin`.
+- **Tested:** 13 API checks (edit, blank name refused, own role locked, 403 for non-admins, 404, short password,
+  old password stops working, new one works) + browser.
+- **Not built (not in the brief):** users changing their own password; ending sessions already open after a reset (tokens last 8 h).
 - **⚠️ The validation rules live in two places**: `validateUser()` in `AdminPage.jsx` and `UserCreate` in `backend/schemas.py`. Change both together.
 
 ### 4. Import (R4) — ClickUp: Import sales data
@@ -122,8 +127,15 @@ All on 18 Dec 2026 by Achraf Benzina (with Claude Code). Each line is a commit o
 - **Tested:** loading all 144 sample files into an empty database gives exactly `_manifest.json`:
   **101,213 rows, quantity 144,102, sales 1,490,010.61 TND**, and the exact count of each error type
   (duplicate 1,126 · missing_field 585 · invalid_date 486 · negative_quantity 436 · invalid_number 442).
-- **Open:** *Correct invalid data*: rows are rejected, not fixed. If you add fixing (e.g. `15/03/2026` → `2026-03-15`),
-  do it in `validate()` in `etl/pipeline.py`, and update the expected numbers, because the manifest assumes rejection.
+- **Correct invalid data:** in the error report each rejected row has a **Fix** button. The dialog shows the original
+  values and highlights the bad one; the analyst edits them and clicks *Load corrected row*
+  (`POST /etl/errors/{id}/correct`, `correct_row()` in `etl/pipeline.py`). The row goes through **the same
+  `validate()` and duplicate check** as an import; if it passes it is added to `fact_sales` **in its original load**,
+  the load's loaded/rejected counts and status are updated, and the error row stays as history with type `corrected`
+  ("Corrected by … on …, the problem was …"). Whole-file errors can't be fixed row by row: fix the file and import again.
+  Nothing is fixed automatically, so the import still matches `_manifest.json`.
+- **Tested:** 15 API checks (still-invalid row refused and nothing changes, valid fix adds exactly one row with the right
+  amount, counts +1/−1, second fix refused, real duplicate refused, 403 for managers) + the full import check again + browser and phone width.
 - **⚠️ Dashboards read only `fact_sales`.** Any change to what gets loaded changes every KPI.
 
 ### 6. KPIs and executive dashboard (R7, R9, R13)

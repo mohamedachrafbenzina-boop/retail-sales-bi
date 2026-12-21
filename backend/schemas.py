@@ -3,7 +3,9 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+
+from etl.pipeline import parse_raw_data
 
 Role = Literal["admin", "analyst", "manager"]
 
@@ -42,6 +44,17 @@ class UserUpdate(BaseModel):
     role: Role | None = None
     is_active: bool | None = None
 
+    @field_validator("full_name")
+    @classmethod
+    def name_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Enter the person's full name.")
+        return value.strip() if value is not None else None
+
+
+class PasswordReset(BaseModel):
+    password: str = Field(min_length=8, max_length=200)
+
 
 class LoadOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -63,10 +76,22 @@ class ErrorRowOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     error_id: int
+    load_id: int
     source_line: int
     error_type: str
     error_message: str
     raw_data: str
+
+    @computed_field
+    @property
+    def fields(self) -> dict[str, str] | None:
+        """The original row split back into its columns, to pre-fill the correction form."""
+        return parse_raw_data(self.raw_data)
+
+
+class RowCorrection(BaseModel):
+    # Column name -> corrected text value; the same columns as a sales file.
+    values: dict[str, str]
 
 
 class StoreOut(BaseModel):

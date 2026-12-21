@@ -1,10 +1,11 @@
-import { Activity, CircleAlert, FileClock, UserPlus, Users, UserCheck } from 'lucide-react'
+import { Activity, CircleAlert, FileClock, Pencil, Save, UserPlus, Users, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { Badge, LoadStatusBadge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card, CardHeader } from '../components/Card'
 import { DataTable } from '../components/DataTable'
+import { Dialog, DialogFooter } from '../components/Dialog'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { SelectField, TextField } from '../components/Field'
@@ -103,12 +104,104 @@ function NewUserForm({ onCreated }) {
   )
 }
 
+// R2: change a user's name or role, and optionally set a new temporary password.
+function EditUserDialog({ user, isMe, onClose, onChanged }) {
+  const toast = useToast()
+  const [values, setValues] = useState({ full_name: user.full_name, role: user.role, password: '' })
+  const [errors, setErrors] = useState({})
+  const [saving, setSaving] = useState(false)
+
+  const update = (field) => (event) => {
+    setValues((v) => ({ ...v, [field]: event.target.value }))
+    if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }))
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    const found = {}
+    if (!values.full_name.trim()) found.full_name = 'Enter the person’s full name.'
+    if (values.password && values.password.length < 8) found.password = 'Password: at least 8 characters.'
+    setErrors(found)
+    if (Object.keys(found).length > 0) {
+      event.currentTarget.querySelector('[aria-invalid="true"]')?.focus()
+      return
+    }
+
+    const changes = {}
+    if (values.full_name.trim() !== user.full_name) changes.full_name = values.full_name.trim()
+    if (values.role !== user.role) changes.role = values.role
+    if (!Object.keys(changes).length && !values.password) {
+      onClose()
+      return
+    }
+
+    setSaving(true)
+    try {
+      if (Object.keys(changes).length) await apiFetch(`/users/${user.user_id}`, { method: 'PATCH', body: changes })
+      if (values.password) {
+        await apiFetch(`/users/${user.user_id}/password`, { method: 'POST', body: { password: values.password } })
+      }
+      const done = [Object.keys(changes).length && 'details updated', values.password && 'new password set']
+      toast.success('User saved', `${values.full_name.trim()}: ${done.filter(Boolean).join(', ')}.`)
+      onChanged()
+      onClose()
+    } catch (error) {
+      if (Object.keys(error.fieldErrors).length) setErrors(error.fieldErrors)
+      else toast.error('Couldn’t save the user', error.message)
+      onChanged() // the details may have saved even if the password didn't
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open onClose={onClose} title={`Edit ${user.username}`} description="The username can’t be changed.">
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="grid gap-4 p-5">
+          <TextField label="Full name" value={values.full_name} onChange={update('full_name')} error={errors.full_name} />
+          <SelectField
+            label="Role"
+            value={values.role}
+            onChange={update('role')}
+            error={errors.role}
+            disabled={isMe}
+            hint={isMe ? 'You can’t change your own role.' : 'Applies right away; their menu updates next time they open the app.'}
+          >
+            {Object.entries(ROLES).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label="New temporary password"
+            type="password"
+            value={values.password}
+            onChange={update('password')}
+            error={errors.password}
+            hint="Leave empty to keep the current password. At least 8 characters."
+            autoComplete="new-password"
+          />
+        </div>
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" icon={Save} loading={saving}>
+            Save
+          </Button>
+        </DialogFooter>
+      </form>
+    </Dialog>
+  )
+}
+
 export default function AdminPage() {
   const { user: me } = useAuth()
   const toast = useToast()
   const users = useApiData('/users')
   const loads = useApiData('/etl/loads')
   const [busyId, setBusyId] = useState(null)
+  const [editing, setEditing] = useState(null)
 
   const userList = users.data ?? []
   const loadList = loads.data ?? []
@@ -150,19 +243,26 @@ export default function AdminPage() {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
       align: 'right',
-      render: (u) =>
-        u.user_id === me.user_id ? (
-          <span className="text-xs text-subtle">You</span>
-        ) : (
-          <Button
-            size="sm"
-            variant={u.is_active ? 'danger' : 'secondary'}
-            loading={busyId === u.user_id}
-            onClick={() => toggleActive(u)}
-          >
-            {u.is_active ? 'Deactivate' : 'Reactivate'}
+      render: (u) => (
+        <div className="flex justify-end gap-2">
+          <Button size="sm" variant="secondary" icon={Pencil} onClick={() => setEditing(u)} aria-label={`Edit ${u.username}`}>
+            Edit
           </Button>
-        ),
+          {u.user_id === me.user_id ? (
+            <span className="inline-flex h-8 w-[6.5rem] items-center justify-center text-xs text-subtle">You</span>
+          ) : (
+            <Button
+              size="sm"
+              variant={u.is_active ? 'danger' : 'secondary'}
+              loading={busyId === u.user_id}
+              onClick={() => toggleActive(u)}
+              className="w-[6.5rem]"
+            >
+              {u.is_active ? 'Deactivate' : 'Reactivate'}
+            </Button>
+          )}
+        </div>
+      ),
     },
   ]
 
@@ -203,9 +303,19 @@ export default function AdminPage() {
         <NewUserForm onCreated={users.reload} />
       </Card>
 
+      {editing && (
+        <EditUserDialog
+          key={editing.user_id}
+          user={editing}
+          isMe={editing.user_id === me.user_id}
+          onClose={() => setEditing(null)}
+          onChanged={users.reload}
+        />
+      )}
+
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
-          <CardHeader title="Users" description="Deactivated users can’t log in." />
+          <CardHeader title="Users" description="Edit names, roles and passwords. Deactivated users can’t log in." />
           {users.error ? (
             <ErrorNotice error={users.error} onRetry={users.reload} />
           ) : (

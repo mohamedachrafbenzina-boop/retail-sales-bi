@@ -1,12 +1,13 @@
-import { CircleAlert, FileCheck2, FileSpreadsheet, FileWarning, Rows3, UploadCloud, X } from 'lucide-react'
+import { CircleAlert, FileCheck2, FileSpreadsheet, FileWarning, Rows3, UploadCloud, Wrench, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Badge, LoadStatusBadge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card, CardHeader } from '../components/Card'
 import { DataTable } from '../components/DataTable'
+import { Dialog, DialogFooter } from '../components/Dialog'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorNotice } from '../components/ErrorNotice'
-import { SelectField } from '../components/Field'
+import { SelectField, TextField } from '../components/Field'
 import { KpiCard, KpiGrid } from '../components/KpiCard'
 import { PageHeader } from '../components/PageHeader'
 import { useToast } from '../components/Toast'
@@ -25,8 +26,93 @@ const ERROR_TYPES = {
   negative_quantity: { label: 'Negative quantity', help: 'Quantity below zero on a sale that isn’t a return.' },
   invalid_number: { label: 'Invalid number', help: 'Text where a number was expected, or a value that can’t be right.' },
   file_error: { label: 'File problem', help: 'The whole file was rejected (missing columns, unreadable, failed check).' },
+  corrected: { label: 'Corrected', help: 'Fixed by an analyst and loaded.', tone: 'success' },
 }
 const errorLabel = (type) => ERROR_TYPES[type]?.label ?? type
+const errorTone = (type) => ERROR_TYPES[type]?.tone ?? 'danger'
+const canFix = (row) => row.fields && row.error_type !== 'corrected' && row.error_type !== 'file_error'
+
+// The columns of a sales file (etl/source_format.py), grouped for the correction form.
+const ROW_FIELDS = [
+  ['Sale', [['transaction_id', 'Transaction ID'], ['sale_date', 'Date', 'YYYY-MM-DD'], ['sale_time', 'Time', 'HH:MM:SS'], ['is_return', 'Return?', '1 for a return, else 0']]],
+  ['Store', [['store_code', 'Store code'], ['store_name', 'Store name'], ['city', 'City']]],
+  ['Product', [['product_code', 'Product code'], ['product_name', 'Product name'], ['category', 'Category']]],
+  ['Amounts', [['quantity', 'Quantity', 'Negative only for a return'], ['unit_price', 'Unit price'], ['unit_cost', 'Unit cost'], ['discount_amount', 'Discount', '0 if none']]],
+]
+const FIELD_NAMES = ROW_FIELDS.flatMap(([, fields]) => fields.map(([name]) => name))
+
+// Error messages start with the column name ("quantity is 0."): find which field to highlight.
+const fieldInMessage = (message) => FIELD_NAMES.find((name) => message.startsWith(`${name} `)) ?? null
+
+function FixRowDialog({ row, onClose, onFixed }) {
+  const toast = useToast()
+  const [values, setValues] = useState(row.fields)
+  const [problem, setProblem] = useState(row.error_message)
+  const [saving, setSaving] = useState(false)
+  const problemField = fieldInMessage(problem)
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setSaving(true)
+    try {
+      await apiFetch(`/etl/errors/${row.error_id}/correct`, { method: 'POST', body: { values } })
+      toast.success('Row corrected and loaded', `Line ${row.source_line} is now in the sales data.`)
+      onFixed()
+    } catch (error) {
+      // Still not valid: show the new reason on the form, keep the dialog open.
+      setProblem(error.message)
+      setSaving(false)
+      const field = fieldInMessage(error.message)
+      if (field) event.target.querySelector(`[name="${field}"]`)?.focus()
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Fix line ${row.source_line}`}
+      description="Correct the values, then load the row. It goes through the same checks as an import."
+      className="max-w-3xl"
+    >
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5">
+          <p className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {problem}
+          </p>
+          {ROW_FIELDS.map(([group, fields]) => (
+            <fieldset key={group}>
+              <legend className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">{group}</legend>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {fields.map(([name, label, hint]) => (
+                  <TextField
+                    key={name}
+                    name={name}
+                    label={label}
+                    hint={hint}
+                    value={values[name]}
+                    onChange={(e) => setValues((v) => ({ ...v, [name]: e.target.value }))}
+                    error={problemField === name ? 'Fix this value.' : undefined}
+                    autoComplete="off"
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" icon={FileCheck2} loading={saving}>
+            Load corrected row
+          </Button>
+        </DialogFooter>
+      </form>
+    </Dialog>
+  )
+}
 
 function checkFile(file) {
   const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
@@ -139,8 +225,9 @@ function ImportCard({ onImported }) {
   )
 }
 
-function ErrorReport({ loads, selectedId, onSelect }) {
+function ErrorReport({ loads, selectedId, onSelect, onCorrected }) {
   const errors = useApiData(selectedId ? `/etl/loads/${selectedId}/errors` : null)
+  const [fixing, setFixing] = useState(null)
   const rows = errors.data ?? []
   const counts = rows.reduce((all, row) => ({ ...all, [row.error_type]: (all[row.error_type] ?? 0) + 1 }), {})
 
@@ -149,14 +236,25 @@ function ErrorReport({ loads, selectedId, onSelect }) {
     {
       key: 'error_type',
       header: 'Problem',
-      render: (r) => <Badge tone="danger">{errorLabel(r.error_type)}</Badge>,
+      render: (r) => <Badge tone={errorTone(r.error_type)}>{errorLabel(r.error_type)}</Badge>,
     },
-    { key: 'error_message', header: 'What’s wrong' },
+    { key: 'error_message', header: 'What’s wrong', className: 'min-w-64' },
+    {
+      // Before the raw row so it stays on screen when the table scrolls sideways.
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      render: (r) =>
+        canFix(r) && (
+          <Button size="sm" variant="secondary" icon={Wrench} onClick={() => setFixing(r)} aria-label={`Fix line ${r.source_line}`}>
+            Fix
+          </Button>
+        ),
+    },
     {
       key: 'raw_data',
       header: 'Original row',
       render: (r) => (
-        <code className="block max-w-xs truncate font-mono text-xs text-muted" title={r.raw_data}>
+        <code className="block max-w-56 truncate font-mono text-xs text-muted" title={r.raw_data}>
           {r.raw_data}
         </code>
       ),
@@ -167,7 +265,7 @@ function ErrorReport({ loads, selectedId, onSelect }) {
     <Card>
       <CardHeader
         title="Error report"
-        description="Rows that were rejected during a load, and why."
+        description="Rows that were rejected during a load, and why. Fix a row to load it."
         actions={
           loads.length > 0 && (
             <SelectField
@@ -191,7 +289,7 @@ function ErrorReport({ loads, selectedId, onSelect }) {
         <ul className="flex flex-wrap gap-2 border-b border-line px-5 py-3" aria-label="Errors by type">
           {Object.entries(counts).map(([type, count]) => (
             <li key={type} title={ERROR_TYPES[type]?.help}>
-              <Badge tone="danger">
+              <Badge tone={errorTone(type)}>
                 {errorLabel(type)}: {formatInteger(count)}
               </Badge>
             </li>
@@ -214,6 +312,18 @@ function ErrorReport({ loads, selectedId, onSelect }) {
               <EmptyState icon={FileWarning} title="No loads yet" description="Import a file above. Any rows that fail validation will be listed here." />
             )
           }
+        />
+      )}
+      {fixing && (
+        <FixRowDialog
+          key={fixing.error_id}
+          row={fixing}
+          onClose={() => setFixing(null)}
+          onFixed={() => {
+            setFixing(null)
+            errors.reload()
+            onCorrected()
+          }}
         />
       )}
     </Card>
@@ -261,7 +371,7 @@ export default function AnalystPage() {
           <ErrorNotice error={loads.error} onRetry={loads.reload} />
         </Card>
       ) : (
-        <ErrorReport loads={loadList} selectedId={selectedId} onSelect={setChosenId} />
+        <ErrorReport loads={loadList} selectedId={selectedId} onSelect={setChosenId} onCorrected={loads.reload} />
       )}
     </div>
   )

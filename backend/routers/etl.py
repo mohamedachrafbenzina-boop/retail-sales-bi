@@ -1,4 +1,4 @@
-"""R3, R4, R5: load monitoring, file import, error report."""
+"""R3, R4, R5: load monitoring, file import, error report, correcting rejected rows."""
 
 import shutil
 from datetime import datetime
@@ -9,10 +9,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.deps import ADMIN, ANALYST, get_db, require_roles
-from backend.schemas import ErrorRowOut, LoadOut
+from backend.schemas import ErrorRowOut, LoadOut, RowCorrection
 from db.models import AppUser, DimDate, EtlErrorRow, EtlLoadLog, FactSales
 from db.session import DATA_DIR
-from etl.pipeline import LoadFailed, run_load
+from etl.pipeline import CorrectionRefused, FileProblem, LoadFailed, RowError, correct_row, run_load
 
 router = APIRouter(prefix="/etl", tags=["etl"])
 
@@ -41,6 +41,26 @@ def load_errors(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Load not found.")
     query = select(EtlErrorRow).where(EtlErrorRow.load_id == load_id).order_by(EtlErrorRow.source_line)
     return list(db.scalars(query))
+
+
+@router.post("/errors/{error_id}/correct", response_model=ErrorRowOut)
+def correct_error_row(
+    error_id: int,
+    body: RowCorrection,
+    db: Session = Depends(get_db),
+    user: AppUser = Depends(require_roles(ANALYST)),
+) -> EtlErrorRow:
+    """R5: the analyst fixes a rejected row; it is checked again and loaded into its load."""
+    try:
+        correct_row(db, error_id, body.values, corrected_by=user.full_name or user.username)
+        db.commit()
+    except LookupError as error:
+        db.rollback()
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(error)) from None
+    except (RowError, CorrectionRefused, FileProblem) as error:
+        db.rollback()
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    return db.get(EtlErrorRow, error_id)
 
 
 @router.post("/import", response_model=LoadOut, status_code=status.HTTP_201_CREATED)
