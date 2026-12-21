@@ -12,7 +12,7 @@ Last update: 21 Dec 2026
 |---|---|---|
 | Achraf Benzina | @mohamedachrafbenzina-boop | Repo setup, backend, frontend base, import pipeline (Sprint 1) |
 | Syrine Dahmen | _(add when invited)_ | ClickUp planning: user stories and sprints |
-| Rahma Haouas Zahwanie | _(add when invited)_ | ClickUp planning: subtasks |
+| Yossri | _(add when invited)_ | _(Sprint 2 tasks, to split in ClickUp)_ |
 
 ## Status at a glance
 

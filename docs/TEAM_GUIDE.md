@@ -1,6 +1,6 @@
 # Team guide: what is built, and how to start
 
-For Syrine and Rahma, from Achraf. 21 December 2026.
+For Syrine and Yossri, from Achraf. 21 December 2026.
 
 Read part 1 to know where the project is. Follow part 2 once, the day you get the GitHub invite.
 Part 3 is how we work together from then on.
