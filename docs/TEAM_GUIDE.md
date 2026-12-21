@@ -28,6 +28,7 @@ localhost:5173        localhost:8000
 | **Import sales files** (Analyst) | Drop a `.csv` or `.xlsx` file. It is checked, cleaned and loaded into the database. Re-importing the same file adds nothing. | R4 |
 | **Cleaning + error report** (Analyst) | Bad rows are refused with the reason: missing field, invalid date, invalid number, negative quantity, duplicate. You can open each one, **fix it, and load it**. | R5 |
 | **KPIs + filters** (Analyst, Manager) | Revenue, gross margin, transactions, average basket, return rate. Filter by dates, store, category. | R7, R9 (cards), R13 |
+| **Audit log** (Admin) | Every login (and failed login, with the reason), user change, import and row fix: who, what, when. Filter by type, text and dates. | team addition |
 
 ### The sample data
 
@@ -55,7 +56,6 @@ If your numbers differ, something is wrong with your setup.
 | R7 | A page that lists the KPI definitions | The API exists: `/kpis/definitions` |
 | R6 | Edit stores and products | Read-only today |
 | R3 | Data source settings | Load monitor done, settings not |
-| — | Audit log | **Not in the project brief.** We decide together if we build it. |
 
 We split these between us in ClickUp. More detail on every part, and which files it touches, is
 in [`docs/PROGRESS.md`](PROGRESS.md).

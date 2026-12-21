@@ -1,8 +1,10 @@
 # CLAUDE.md
 
 Retail Sales BI: school project, team of 3. React (Vite) frontend + FastAPI backend + MySQL 8.
-Scope is the 14 MVP requirements (R1–R14) in README.md. Ask before adding anything outside them
-(audit log, forecasting, stock, promotions and alerts are out of scope).
+Scope is the 14 MVP requirements (R1–R14) in README.md, plus the audit log (team decision, 21 Dec 2026).
+Ask before adding anything else outside them (forecasting, stock, promotions and alerts are out of scope).
+Audit log: call `audit.record()` from `backend/audit.py` for any new important action (export, settings change...),
+and add the action's label in `frontend/src/pages/AuditPage.jsx`. Never put a password or token in an entry.
 
 ## Run
 - Backend (project root, venv active): `uvicorn backend.main:app --reload` → http://localhost:8000 (docs at /docs)

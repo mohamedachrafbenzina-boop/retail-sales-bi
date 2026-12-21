@@ -37,6 +37,9 @@ One row per product line on a transaction.
 - `data_source`: where sales files come from (R3)
 - `etl_load_log`: one row per file load, with row counts and status
 - `etl_error_row`: rejected rows and why (R5 error report)
+- `audit_log`: who did what, and when: time, user (empty for an unknown login), username,
+  `action_type` (login, login_failed, user_created, file_imported, row_corrected…) and a plain-text detail.
+  Never holds passwords. Written by `backend/audit.py`.
 
 ## KPI formulas (R7)
 | KPI | Formula |

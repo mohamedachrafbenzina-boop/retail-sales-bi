@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from backend.routers import auth, dimensions, etl, kpis, users
+from backend.routers import audit, auth, dimensions, etl, kpis, users
 from db.session import engine
 
 app = FastAPI(
@@ -29,7 +29,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-for router in (auth.router, users.router, etl.router, dimensions.router, kpis.router):
+for router in (auth.router, users.router, etl.router, dimensions.router, kpis.router, audit.router):
     app.include_router(router)
 
 

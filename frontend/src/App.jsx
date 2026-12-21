@@ -5,6 +5,7 @@ import { AppLayout } from './components/AppLayout'
 import { HOME_BY_ROLE } from './config/navigation'
 import AdminPage from './pages/AdminPage'
 import AnalystPage from './pages/AnalystPage'
+import AuditPage from './pages/AuditPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 
@@ -26,6 +27,7 @@ export default function App() {
         }
       >
         <Route path="/admin" element={<RequireRole roles={['admin']}><AdminPage /></RequireRole>} />
+        <Route path="/audit" element={<RequireRole roles={['admin']}><AuditPage /></RequireRole>} />
         <Route path="/analyst" element={<RequireRole roles={['analyst']}><AnalystPage /></RequireRole>} />
         <Route path="/dashboard" element={<RequireRole roles={['analyst', 'manager']}><DashboardPage /></RequireRole>} />
       </Route>

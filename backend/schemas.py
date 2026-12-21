@@ -131,3 +131,19 @@ class KpiDefinition(BaseModel):
     key: str
     name: str
     formula: str
+
+
+class AuditEntryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    audit_id: int
+    occurred_at: datetime
+    user_id: int | None
+    username: str
+    action_type: str
+    detail: str
+
+
+class AuditPage(BaseModel):
+    total: int
+    items: list[AuditEntryOut]

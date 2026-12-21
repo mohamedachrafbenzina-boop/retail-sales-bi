@@ -12,6 +12,8 @@
 /backend/routers/users.py    @mohamedachrafbenzina-boop
 /backend/routers/etl.py      @mohamedachrafbenzina-boop
 /backend/routers/kpis.py     @mohamedachrafbenzina-boop
+/backend/routers/audit.py    @mohamedachrafbenzina-boop
+/backend/audit.py            @mohamedachrafbenzina-boop
 
 # Frontend pieces every page uses
 /frontend/src/components/    @mohamedachrafbenzina-boop
@@ -24,3 +26,4 @@
 /frontend/src/pages/LoginPage.jsx    @mohamedachrafbenzina-boop
 /frontend/src/pages/AdminPage.jsx    @mohamedachrafbenzina-boop
 /frontend/src/pages/AnalystPage.jsx  @mohamedachrafbenzina-boop
+/frontend/src/pages/AuditPage.jsx    @mohamedachrafbenzina-boop

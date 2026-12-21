@@ -13,7 +13,7 @@ React frontend (Vite)  ──HTTP/JSON──►  FastAPI backend  ──►  MyS
 ## Roles
 | Role | Can do | Pages |
 |---|---|---|
-| Admin | Manage users, watch data loads | `/admin` |
+| Admin | Manage users, watch data loads, read the audit log | `/admin`, `/audit` |
 | Data Analyst | Import and clean data, see error reports, use dashboards | `/analyst`, `/dashboard` |
 | Sales Manager | Use dashboards, filters, comparisons, exports (read-only) | `/dashboard` |
 
@@ -70,9 +70,10 @@ backend/
   security.py           Password hashing (bcrypt), login tokens (JWT)
   deps.py               DB session, current user, require_roles()
   schemas.py            Request/response shapes
-  routers/              auth, users, etl, dimensions, kpis
+  audit.py              record() an action in the audit log
+  routers/              auth, users, etl, dimensions, kpis, audit
 frontend/
-  src/pages/            LoginPage, AdminPage, AnalystPage, DashboardPage
+  src/pages/            LoginPage, AdminPage, AuditPage, AnalystPage, DashboardPage
   src/components/       Design system: Button, Field, Card, KpiCard, DataTable, Toast...
   src/config/navigation.js   Which role sees which page
   src/lib/api.js        All calls to the backend
@@ -129,6 +130,7 @@ A Data Analyst can **fix a rejected row** from the error report: the corrected r
 | R12 | Period comparison | to do | — | ❌ |
 | R13 | Filters | `/kpis/summary` params | `DashboardPage` | ✅ date, store, category |
 | R14 | Export PDF / Excel / CSV | to do | — | ❌ |
+| — | Audit log (team addition) | `backend/audit.py`, `routers/audit.py` `/audit` | `AuditPage` | ✅ logins, user changes, imports, row fixes |
 
 ## UI/UX rules (apply to every page)
 1. **Visual hierarchy:** KPI cards at the top, charts in the middle, tables at the bottom.

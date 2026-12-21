@@ -31,7 +31,7 @@ Last update: 21 Dec 2026
 | R12 | Period comparison | ⬜ open | |
 | R13 | Filters | ✅ date, store, category | Achraf |
 | R14 | Export PDF / Excel / CSV | ⬜ open | |
-| — | Audit log | ⬜ **out of scope** in the project brief; decide as a team | |
+| — | Audit log | ✅ not in the brief, added by team decision (21 Dec) | Achraf |
 
 ## ClickUp ↔ code (Sprint 1)
 
@@ -43,7 +43,7 @@ Last update: 21 Dec 2026
 | Import sales data from CSV/Excel | ✅ complete | 6/6 |
 | Manage users (create, edit, deactivate, reset password) | ✅ code done (mark in ClickUp) | 6/6 |
 | Validate and clean data + error report | ✅ code done (mark in ClickUp) | 6/6 |
-| View audit logs | ⬜ to do | 0/5 (out of scope, see above) |
+| View audit logs | ✅ code done (mark in ClickUp) | 5/5 |
 
 Sprint 2 (KPIs, dashboard, rankings, periods, export, testing, docs): not started except the KPI
 API and dashboard filters listed above.
@@ -66,6 +66,8 @@ By Achraf Benzina (with Claude Code). Each line is a commit on `main`.
 | `49aab91` | Load tables show each file's sales period; statuses in plain words |
 | `f6eda94` | This progress log, CODEOWNERS, pull request template |
 | 21 Dec | **Sprint 1 closed:** edit user + reset password (R2), fix and load rejected rows (R5), shared `Dialog` component |
+| 21 Dec | December 2026 sample sales; team guide (`docs/TEAM_GUIDE.md`) |
+| 21 Dec | **Audit log**: `audit_log` table, recording, `/audit` page for the Admin |
 
 ---
 
@@ -148,7 +150,26 @@ By Achraf Benzina (with Claude Code). Each line is a commit on `main`.
 - **⚠️ KPI formulas live only in `backend/routers/kpis.py`** (and `docs/data-model.md`). Charts and exports must call the API, never recompute.
   Whoever builds charts and whoever builds rankings both edit `DashboardPage.jsx`: agree who owns which section, or put each in its own component file.
 
-### 7. Design system (UI/UX rules)
+### 7. Audit log — ClickUp: View audit logs
+- **What:** the Admin's **Audit log** page (`/audit`) lists who did what, and when, newest first, 50 per page.
+  Filters: type (logins, failed logins only, user changes, imports, row fixes), text search (user, file name…), dates.
+- **Recorded:** login · failed login with the real reason (unknown username / wrong password / deactivated: the person
+  still only sees "Wrong username or password") · user created, edited, deactivated, reactivated, password reset
+  (with what changed, e.g. `role analyst -> manager`) · file imported (rows loaded/rejected) · import failed (wrong type,
+  broken file, or nothing loaded, e.g. already imported) · rejected row fixed. Refused actions (a fix that still fails,
+  an edit that changes nothing) are not recorded. Command-line imports (`python -m etl.pipeline`) are not recorded:
+  no one is logged in.
+- **Never** a password or token in the log (checked by the tests).
+- **Code:** table `audit_log` in `db/models.py`; `backend/audit.py` (`record()`, list of actions);
+  calls in `routers/auth.py`, `users.py`, `etl.py`; `GET /audit` in `routers/audit.py` (Admin only);
+  `frontend/src/pages/AuditPage.jsx`.
+- **Tested:** 36 API checks (each action, reasons, no-change edits not logged, no passwords stored, 401/403 for
+  non-admins, filters, search, dates, paging) + the 55 login/role checks and 28 edit/fix checks again + browser and phone width.
+- **Existing database:** run `python -m db.init_db` once: it adds the new table and leaves everything else alone.
+- **⚠️ When you add an action** (export R14, settings R3, dimension edits R6): call `audit.record(db, "...", user=...)`
+  before `db.commit()`, add the name to `ACTIONS` in `backend/audit.py` and a label in `AuditPage.jsx`.
+
+### 8. Design system (UI/UX rules)
 - **What:** shared components (`Button`, `Field`, `Card`, `KpiCard`, `DataTable`, `EmptyState`, `Skeleton`, `Toast`, `Badge`…) and color tokens.
 - **Code:** `frontend/src/components/`, tokens in `frontend/src/index.css`.
 - **⚠️ Changing a shared component changes every page.** Use the tokens (`bg-surface`, `text-muted`, `bg-brand`…), never raw Tailwind colors.
@@ -164,6 +185,7 @@ By Achraf Benzina (with Claude Code). Each line is a commit on `main`.
 | `etl/pipeline.py` | every number on every dashboard | Achraf |
 | `backend/deps.py`, `backend/security.py`, `routers/auth.py` | login and permissions for everyone | Achraf |
 | `backend/routers/kpis.py` | dashboard, charts, rankings, export | Achraf + whoever owns charts/export |
+| `backend/audit.py` | what the audit log records | Achraf |
 | `frontend/src/components/*`, `index.css` | every page | whole team |
 | `frontend/src/config/navigation.js` | who sees which page | Achraf |
 | `frontend/src/pages/DashboardPage.jsx` | charts, rankings, periods all live here | owners of R9–R12 |

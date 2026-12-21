@@ -3,11 +3,13 @@
 import shutil
 from datetime import datetime
 from pathlib import Path
+from typing import NoReturn
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend import audit
 from backend.deps import ADMIN, ANALYST, get_db, require_roles
 from backend.schemas import ErrorRowOut, LoadOut, RowCorrection
 from db.models import AppUser, DimDate, EtlErrorRow, EtlLoadLog, FactSales
@@ -51,8 +53,14 @@ def correct_error_row(
     user: AppUser = Depends(require_roles(ANALYST)),
 ) -> EtlErrorRow:
     """R5: the analyst fixes a rejected row; it is checked again and loaded into its load."""
+    before = db.get(EtlErrorRow, error_id)
+    problem = before.error_type if before else ""
     try:
         correct_row(db, error_id, body.values, corrected_by=user.full_name or user.username)
+        load = db.get(EtlLoadLog, before.load_id)
+        audit.record(db, "row_corrected", user=user,
+                     detail=f"Fixed line {before.source_line} of {load.file_name} "
+                            f"(load {load.load_id}, was {problem}) and loaded it.")
         db.commit()
     except LookupError as error:
         db.rollback()
@@ -71,12 +79,11 @@ def import_file(
 ) -> LoadOut:
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"'{file.filename}' is not a CSV or Excel file (.csv, .xlsx).",
-        )
+        refuse_upload(db, user, status.HTTP_422_UNPROCESSABLE_CONTENT,
+                      f"'{file.filename}' is not a CSV or Excel file (.csv, .xlsx).")
     if file.size is not None and file.size > MAX_UPLOAD_BYTES:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "The file is larger than 50 MB.")
+        refuse_upload(db, user, status.HTTP_413_CONTENT_TOO_LARGE,
+                      f"'{file.filename}' is larger than 50 MB.")
 
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = Path(file.filename).name
@@ -88,8 +95,23 @@ def import_file(
         load_id = run_load(saved, loaded_by_user_id=user.user_id, file_name=safe_name)
     except LoadFailed as error:
         # The failed load is in the log and the error report; tell the user why right away.
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
-    return with_sales_period(db, [db.get(EtlLoadLog, load_id)])[0]
+        refuse_upload(db, user, status.HTTP_422_UNPROCESSABLE_CONTENT, str(error),
+                      detail=f"{safe_name}: nothing loaded. {error}")
+    load = db.get(EtlLoadLog, load_id)
+    # Every row rejected (for example the file was already imported) counts as a failed import.
+    audit.record(db, "file_imported" if load.rows_loaded else "import_failed", user=user,
+                 detail=f"{safe_name} (load {load_id}): {load.rows_loaded:,} rows loaded, "
+                        f"{load.rows_rejected:,} rejected.")
+    db.commit()
+    return with_sales_period(db, [load])[0]
+
+
+def refuse_upload(db: Session, user: AppUser, status_code: int, message: str,
+                  detail: str | None = None) -> NoReturn:
+    """Record the failed import in the audit log, then tell the analyst why."""
+    audit.record(db, "import_failed", user=user, detail=detail or message)
+    db.commit()
+    raise HTTPException(status_code, message)
 
 
 def with_sales_period(db: Session, loads: list[EtlLoadLog]) -> list[LoadOut]:

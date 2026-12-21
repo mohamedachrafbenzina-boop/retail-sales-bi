@@ -1,4 +1,4 @@
-import { LayoutDashboard, UploadCloud, Users } from 'lucide-react'
+import { LayoutDashboard, ScrollText, UploadCloud, Users } from 'lucide-react'
 
 // Who can open what. Mirrors the role checks in backend/routers: the backend
 // still refuses requests from the wrong role, this only decides what to show.
@@ -10,6 +10,7 @@ export const ROLES = {
 
 export const NAV_ITEMS = [
   { to: '/admin', label: 'Users & loads', icon: Users, roles: ['admin'] },
+  { to: '/audit', label: 'Audit log', icon: ScrollText, roles: ['admin'] },
   { to: '/analyst', label: 'Import & errors', icon: UploadCloud, roles: ['analyst'] },
   { to: '/dashboard', label: 'Executive dashboard', icon: LayoutDashboard, roles: ['analyst', 'manager'] },
 ]

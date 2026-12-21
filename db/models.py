@@ -1,4 +1,4 @@
-"""Star schema (fact_sales + dimensions), app users, and ETL support tables.
+"""Star schema (fact_sales + dimensions), app users, ETL support tables and the audit log.
 
 See docs/data-model.md for the KPI formulas built on these tables.
 """
@@ -166,3 +166,29 @@ class EtlErrorRow(Base):
     error_type: Mapped[str] = mapped_column(String(50))  # duplicate, missing_field, invalid_date...
     error_message: Mapped[str] = mapped_column(String(500))
     raw_data: Mapped[str] = mapped_column(Text)
+
+
+# ---------------------------------------------------------------- audit log
+
+
+class AuditLog(Base):
+    """One row per important action on the platform: who did what, and when.
+
+    Written by backend/audit.py. Never holds passwords or tokens.
+    """
+
+    __tablename__ = "audit_log"
+    __table_args__ = (
+        Index("ix_audit_log_occurred", "occurred_at"),
+        Index("ix_audit_log_action", "action_type"),
+        Index("ix_audit_log_user", "user_id"),
+    )
+
+    audit_id: Mapped[int] = mapped_column(primary_key=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # Empty for a failed login with an unknown username.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.user_id"))
+    # The username as typed or as it was then, so the entry stays readable on its own.
+    username: Mapped[str] = mapped_column(String(50))
+    action_type: Mapped[str] = mapped_column(String(40))  # login, login_failed, user_created...
+    detail: Mapped[str] = mapped_column(String(500), default="")
