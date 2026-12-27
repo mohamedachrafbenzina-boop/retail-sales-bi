@@ -22,6 +22,12 @@ ACTIONS = (
     "row_corrected",
     "dashboard_exported",
     "errors_exported",
+    "source_created",
+    "source_updated",
+    "store_created",
+    "store_updated",
+    "product_created",
+    "product_updated",
 )
 
 DETAIL_MAX = 500
@@ -40,3 +46,15 @@ def record(db: Session, action: str, *, user: AppUser | None = None,
         action_type=action,
         detail=detail[:DETAIL_MAX],
     ))
+
+
+def apply_changes(row, values: dict) -> str:
+    """Set the values on a database row and say in words what really changed ("" if nothing)."""
+    changes = []
+    for field, value in values.items():
+        before = getattr(row, field)
+        if before != value:
+            setattr(row, field, value)
+            changes.append(f"{field.replace('_', ' ')} '{before or ''}' -> '{value or ''}'"
+                           if field != "is_active" else "turned on" if value else "turned off")
+    return "; ".join(changes)

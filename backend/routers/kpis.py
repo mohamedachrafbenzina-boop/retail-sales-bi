@@ -32,16 +32,38 @@ router = APIRouter(prefix="/kpis", tags=["kpis"])
 can_read = require_roles(ANALYST, MANAGER)
 
 DEFINITIONS = [
-    KpiDefinition(key="revenue", name="Revenue", formula="SUM(sales_amount)"),
-    KpiDefinition(key="gross_margin", name="Gross margin", formula="SUM(sales_amount - cost_amount)"),
-    KpiDefinition(key="margin_pct", name="Margin %", formula="gross margin / revenue"),
-    KpiDefinition(key="quantity", name="Quantity", formula="SUM(quantity)"),
-    KpiDefinition(key="transactions", name="Transactions", formula="COUNT(DISTINCT transaction_id)"),
-    KpiDefinition(key="average_basket", name="Average basket", formula="revenue / transactions"),
     KpiDefinition(
-        key="units_per_transaction", name="Units per transaction", formula="quantity / transactions"
+        key="revenue", name="Revenue", unit="TND", formula="SUM(sales_amount)",
+        description="Money from sales after discounts, minus what was paid back for returns.",
     ),
-    KpiDefinition(key="return_rate", name="Return rate", formula="returned quantity / sold quantity"),
+    KpiDefinition(
+        key="gross_margin", name="Gross margin", unit="TND", formula="SUM(sales_amount - cost_amount)",
+        description="What is left of the revenue after paying for the products sold.",
+    ),
+    KpiDefinition(
+        key="margin_pct", name="Margin %", unit="%", formula="gross margin / revenue",
+        description="The part of each dinar sold that is kept as gross margin.",
+    ),
+    KpiDefinition(
+        key="quantity", name="Quantity", unit="units", formula="SUM(quantity)",
+        description="Units sold, minus units returned.",
+    ),
+    KpiDefinition(
+        key="transactions", name="Transactions", unit="receipts", formula="COUNT(DISTINCT transaction_id)",
+        description="Number of receipts, whatever the number of products on each. Return receipts count too.",
+    ),
+    KpiDefinition(
+        key="average_basket", name="Average basket", unit="TND", formula="revenue / transactions",
+        description="How much a customer spends per receipt.",
+    ),
+    KpiDefinition(
+        key="units_per_transaction", name="Units per transaction", unit="units", formula="quantity / transactions",
+        description="How many units a customer buys per receipt.",
+    ),
+    KpiDefinition(
+        key="return_rate", name="Return rate", unit="%", formula="returned quantity / sold quantity",
+        description="The share of the units sold that customers brought back. Lower is better.",
+    ),
 ]
 
 

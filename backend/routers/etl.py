@@ -100,10 +100,10 @@ def import_file(
 ) -> LoadOut:
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
-        refuse_upload(db, user, status.HTTP_422_UNPROCESSABLE_CONTENT,
+        refuse_import(db, user, status.HTTP_422_UNPROCESSABLE_CONTENT,
                       f"'{file.filename}' is not a CSV or Excel file (.csv, .xlsx).")
     if file.size is not None and file.size > MAX_UPLOAD_BYTES:
-        refuse_upload(db, user, status.HTTP_413_CONTENT_TOO_LARGE,
+        refuse_import(db, user, status.HTTP_413_CONTENT_TOO_LARGE,
                       f"'{file.filename}' is larger than 50 MB.")
 
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -112,25 +112,30 @@ def import_file(
     with saved.open("wb") as target:
         shutil.copyfileobj(file.file, target)
 
+    return load_file(db, user, saved, safe_name)
+
+
+def load_file(db: Session, user: AppUser, path: Path, name: str) -> LoadOut:
+    """Load a file already on the server and record it in the audit log (upload or data source)."""
     try:
-        load_id = run_load(saved, loaded_by_user_id=user.user_id, file_name=safe_name)
+        load_id = run_load(path, loaded_by_user_id=user.user_id, file_name=name)
     except LoadFailed as error:
         # The failed load is in the log and the error report; tell the user why right away.
-        refuse_upload(db, user, status.HTTP_422_UNPROCESSABLE_CONTENT, str(error),
-                      detail=f"{safe_name}: nothing loaded. {error}")
+        refuse_import(db, user, status.HTTP_422_UNPROCESSABLE_CONTENT, str(error),
+                      detail=f"{name}: nothing loaded. {error}")
     # run_load saved through its own session. MySQL keeps showing this session the data as it was
     # at its first query, so end that transaction or the new load isn't visible (load is None).
     db.commit()
     load = db.get(EtlLoadLog, load_id)
     # Every row rejected (for example the file was already imported) counts as a failed import.
     audit.record(db, "file_imported" if load.rows_loaded else "import_failed", user=user,
-                 detail=f"{safe_name} (load {load_id}): {load.rows_loaded:,} rows loaded, "
+                 detail=f"{name} (load {load_id}): {load.rows_loaded:,} rows loaded, "
                         f"{load.rows_rejected:,} rejected.")
     db.commit()
     return with_sales_period(db, [load])[0]
 
 
-def refuse_upload(db: Session, user: AppUser, status_code: int, message: str,
+def refuse_import(db: Session, user: AppUser, status_code: int, message: str,
                   detail: str | None = None) -> NoReturn:
     """Record the failed import in the audit log, then tell the analyst why."""
     audit.record(db, "import_failed", user=user, detail=detail or message)

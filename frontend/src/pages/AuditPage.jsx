@@ -28,6 +28,12 @@ const ACTIONS = {
   row_corrected: ['success', 'Row fixed'],
   dashboard_exported: ['neutral', 'Dashboard exported'],
   errors_exported: ['neutral', 'Error report exported'],
+  source_created: ['success', 'Data source added'],
+  source_updated: ['neutral', 'Data source edited'],
+  store_created: ['success', 'Store added'],
+  store_updated: ['neutral', 'Store edited'],
+  product_created: ['success', 'Product added'],
+  product_updated: ['neutral', 'Product edited'],
 }
 
 // The "What" filter: one choice can cover several actions.
@@ -41,6 +47,10 @@ const ACTION_GROUPS = {
   },
   imports: { label: 'Imports', actions: ['file_imported', 'import_failed'] },
   fixes: { label: 'Row fixes', actions: ['row_corrected'] },
+  catalog: {
+    label: 'Stores, products, sources',
+    actions: ['source_created', 'source_updated', 'store_created', 'store_updated', 'product_created', 'product_updated'],
+  },
   exports: { label: 'Exports', actions: ['dashboard_exported', 'errors_exported'] },
 }
 
@@ -119,7 +129,7 @@ export default function AuditPage() {
     <div className="space-y-6">
       <PageHeader
         title="Audit log"
-        description="Who did what, and when: logins, user changes, imports, row fixes and exports. Newest first."
+        description="Who did what, and when: logins, imports, exports and every change to users, stores, products and data sources. Newest first."
       />
 
       <Card className="p-4">
@@ -205,7 +215,7 @@ export default function AuditPage() {
                 description={
                   filtered
                     ? 'Try another choice in “What”, a wider date range, or clear the search.'
-                    : 'Logins, user changes, imports, row fixes and exports appear here as they happen.'
+                    : 'Logins, imports, exports and changes appear here as they happen.'
                 }
               />
             }

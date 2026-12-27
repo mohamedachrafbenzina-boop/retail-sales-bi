@@ -1,9 +1,9 @@
 """Request and response shapes (what the frontend sends and receives)."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field, field_validator
 
 from etl.pipeline import parse_raw_data
 
@@ -116,6 +116,85 @@ class ProductOut(BaseModel):
     is_active: bool
 
 
+def _text(max_length: int, pattern: str | None = None):
+    """Required text: spaces around it are removed, and it can't be empty."""
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length,
+                                            pattern=pattern)]
+
+
+def _optional_text(max_length: int):
+    """Text that may be left empty."""
+    return Annotated[str, StringConstraints(strip_whitespace=True, max_length=max_length)]
+
+
+CODE = r"^[A-Za-z0-9._-]+$"
+
+
+class StoreCreate(BaseModel):
+    store_code: _text(20, CODE)
+    store_name: _text(100)
+    city: _optional_text(100) = ""
+    region: _optional_text(100) = ""
+
+
+class StoreUpdate(BaseModel):
+    store_name: _text(100) | None = None
+    city: _optional_text(100) | None = None
+    region: _optional_text(100) | None = None
+    is_active: bool | None = None
+
+
+class ProductCreate(BaseModel):
+    product_code: _text(30, CODE)
+    product_name: _text(150)
+    category: _text(100)
+    brand: _optional_text(100) = ""
+
+
+class ProductUpdate(BaseModel):
+    product_name: _text(150) | None = None
+    category: _text(100) | None = None
+    brand: _optional_text(100) | None = None
+    is_active: bool | None = None
+
+
+SourceType = Literal["csv_folder", "excel_folder"]
+
+
+class SourceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    source_id: int
+    name: str
+    source_type: SourceType
+    path: str
+    is_active: bool
+    updated_at: datetime | None
+
+
+class SourceCreate(BaseModel):
+    name: _text(100)
+    source_type: SourceType
+    path: _text(500)
+
+
+class SourceUpdate(BaseModel):
+    name: _text(100) | None = None
+    source_type: SourceType | None = None
+    path: _text(500) | None = None
+    is_active: bool | None = None
+
+
+class SourceFileOut(BaseModel):
+    file_name: str
+    size: int  # bytes
+    state: Literal["new", "loaded", "failed"]
+
+
+class SourceImport(BaseModel):
+    file_name: str = Field(min_length=1, max_length=255)
+
+
 class KpiSummary(BaseModel):
     revenue: float
     gross_margin: float
@@ -175,6 +254,8 @@ class KpiDefinition(BaseModel):
     key: str
     name: str
     formula: str
+    unit: str
+    description: str  # what it tells the reader, in plain words
 
 
 class AuditEntryOut(BaseModel):

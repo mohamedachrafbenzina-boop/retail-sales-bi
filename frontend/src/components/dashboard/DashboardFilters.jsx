@@ -24,6 +24,7 @@ export function DashboardFilters({ filters, rangeError, onChange, onReset }) {
           {(stores.data ?? []).map((s) => (
             <option key={s.store_code} value={s.store_code}>
               {s.store_name}
+              {s.is_active ? '' : ' (closed)'}
             </option>
           ))}
         </SelectField>

@@ -9,6 +9,7 @@ import { ErrorNotice } from '../components/ErrorNotice'
 import { SelectField, TextField } from '../components/Field'
 import { Kpi, KpiStrip } from '../components/KpiStrip'
 import { PageHeader } from '../components/PageHeader'
+import { SourceFiles } from '../components/SourceFiles'
 import { LoadStatus, Status } from '../components/Status'
 import { useToast } from '../components/Toast'
 import { apiDownload, apiFetch } from '../lib/api'
@@ -415,6 +416,13 @@ export default function AnalystPage() {
           detail={last ? <LoadStatus status={last.status} /> : 'Nothing imported yet'}
         />
       </KpiStrip>
+
+      <SourceFiles
+        onImported={(loadId) => {
+          setChosenId(loadId)
+          loads.reload()
+        }}
+      />
 
       <ImportCard
         onImported={(loadId) => {
