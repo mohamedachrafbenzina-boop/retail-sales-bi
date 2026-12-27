@@ -118,6 +118,9 @@ def import_file(
         # The failed load is in the log and the error report; tell the user why right away.
         refuse_upload(db, user, status.HTTP_422_UNPROCESSABLE_CONTENT, str(error),
                       detail=f"{safe_name}: nothing loaded. {error}")
+    # run_load saved through its own session. MySQL keeps showing this session the data as it was
+    # at its first query, so end that transaction or the new load isn't visible (load is None).
+    db.commit()
     load = db.get(EtlLoadLog, load_id)
     # Every row rejected (for example the file was already imported) counts as a failed import.
     audit.record(db, "file_imported" if load.rows_loaded else "import_failed", user=user,
