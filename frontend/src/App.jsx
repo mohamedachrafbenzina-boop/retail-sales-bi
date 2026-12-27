@@ -11,6 +11,7 @@ import AuditPage from './pages/AuditPage'
 import CatalogPage from './pages/CatalogPage'
 import KpiPage from './pages/KpiPage'
 import LoginPage from './pages/LoginPage'
+import PublishedPage from './pages/PublishedPage'
 import SourcesPage from './pages/SourcesPage'
 
 // Loaded when first opened: the chart library is the biggest part of the app.
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/analyst" element={<RequireRole roles={['analyst']}><AnalystPage /></RequireRole>} />
         <Route path="/catalog" element={<RequireRole roles={['analyst']}><CatalogPage /></RequireRole>} />
         <Route path="/kpis" element={<RequireRole roles={['analyst', 'manager']}><KpiPage /></RequireRole>} />
+        <Route path="/published" element={<RequireRole roles={['analyst', 'manager']}><PublishedPage /></RequireRole>} />
         <Route path="/dashboard" element={<RequireRole roles={['analyst', 'manager']}><Suspense fallback={<Skeleton className="h-96" />}><DashboardPage /></Suspense></RequireRole>} />
       </Route>
       <Route path="*" element={<HomeRedirect />} />

@@ -23,6 +23,7 @@ from backend.schemas import (
     ProductRanking,
     ProductSales,
     StoreSales,
+    TrendDay,
     TrendMonth,
 )
 from db.models import AppUser, DimDate, DimProduct, DimStore, FactSales
@@ -194,6 +195,28 @@ def _trend(db: Session, f: Filters) -> list[TrendMonth]:
     return months
 
 
+# Two months at most: a longer period always covers three months or more, enough for a monthly line.
+DAILY_MAX_DAYS = 62
+
+
+def _daily_trend(db: Session, f: Filters) -> list[TrendDay]:
+    first, last = db.execute(_sales(f, func.min(DimDate.full_date), func.max(DimDate.full_date))).one()
+    if first is None or (last - first).days >= DAILY_MAX_DAYS:
+        return []
+    rows = db.execute(
+        _sales(f, DimDate.full_date, REVENUE, MARGIN, TRANSACTIONS).group_by(DimDate.full_date)
+    )
+    by_day = {day: values for day, *values in rows}
+    days = []
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
+        revenue, margin, transactions = by_day.get(day, (0, 0, 0))  # a day without sales is a real zero
+        days.append(TrendDay(
+            day=day, revenue=_money(revenue), gross_margin=_money(margin), transactions=transactions,
+        ))
+    return days
+
+
 def _stores(db: Session, f: Filters) -> list[StoreSales]:
     rows = db.execute(
         _sales(f, DimStore.store_code, DimStore.store_name, DimStore.city, REVENUE, MARGIN, TRANSACTIONS)
@@ -290,6 +313,15 @@ def trend(
 ) -> list[TrendMonth]:
     """R9: revenue and margin per month."""
     return _trend(db, f)
+
+
+@router.get("/trend/daily", response_model=list[TrendDay])
+def daily_trend(
+    f: Filters = Depends(filters), db: Session = Depends(get_db), _: AppUser = Depends(can_read)
+) -> list[TrendDay]:
+    """R9 for a short period: revenue and margin per day, from the first to the last day with sales.
+    Empty when that is more than 62 days: use the monthly trend."""
+    return _daily_trend(db, f)
 
 
 @router.get("/stores", response_model=list[StoreSales])

@@ -195,6 +195,24 @@ class SourceImport(BaseModel):
     file_name: str = Field(min_length=1, max_length=255)
 
 
+class DashboardPublish(BaseModel):
+    """R8: the filters of the dashboard to share. Empty = no filter."""
+
+    name: _text(100)
+    date_from: date | None = None
+    date_to: date | None = None
+    store: str | None = Field(default=None, max_length=20)  # store code
+    category: str | None = Field(default=None, max_length=100)
+    compare_with: Literal["previous", "year"] = "previous"
+
+
+class DashboardOut(DashboardPublish):
+    dashboard_id: int
+    store_name: str | None
+    published_by: str
+    published_at: datetime
+
+
 class KpiSummary(BaseModel):
     revenue: float
     gross_margin: float
@@ -212,6 +230,13 @@ class TrendMonth(BaseModel):
     gross_margin: float
     transactions: int
     partial: bool  # the data or the filter covers only part of this month
+
+
+class TrendDay(BaseModel):
+    day: date
+    revenue: float
+    gross_margin: float
+    transactions: int
 
 
 class StoreSales(BaseModel):

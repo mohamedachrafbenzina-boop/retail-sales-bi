@@ -28,6 +28,11 @@ export const formatDateTime = (value) => (value ? dateTime.format(new Date(value
 const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const dayMonthYear = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
 
+const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' })
+
+export const formatDay = (value) => (value ? dayMonth.format(new Date(value)) : '—')
+export const formatWeekday = (value) => (value ? weekday.format(new Date(value)) : '—')
 export const formatMonth = (value) => (value ? monthYear.format(new Date(value)) : '—')
 export const formatDate = (value) => (value ? dayMonthYear.format(new Date(value)) : '—')
 

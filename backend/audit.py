@@ -22,6 +22,8 @@ ACTIONS = (
     "row_corrected",
     "dashboard_exported",
     "errors_exported",
+    "dashboard_published",
+    "dashboard_unpublished",
     "source_created",
     "source_updated",
     "store_created",

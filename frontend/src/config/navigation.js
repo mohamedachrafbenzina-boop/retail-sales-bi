@@ -1,4 +1,4 @@
-import { FolderInput, LayoutDashboard, ScrollText, Sigma, Store, UploadCloud, Users } from 'lucide-react'
+import { FolderInput, LayoutDashboard, ScrollText, Share2, Sigma, Store, UploadCloud, Users } from 'lucide-react'
 
 // Who can open what. Mirrors the role checks in backend/routers: the backend
 // still refuses requests from the wrong role, this only decides what to show.
@@ -15,6 +15,7 @@ export const NAV_ITEMS = [
   { to: '/analyst', label: 'Import & errors', icon: UploadCloud, roles: ['analyst'] },
   { to: '/catalog', label: 'Stores & products', icon: Store, roles: ['analyst'] },
   { to: '/dashboard', label: 'Executive dashboard', icon: LayoutDashboard, roles: ['analyst', 'manager'] },
+  { to: '/published', label: 'Published dashboards', icon: Share2, roles: ['analyst', 'manager'] },
   { to: '/kpis', label: 'KPI definitions', icon: Sigma, roles: ['analyst', 'manager'] },
 ]
 

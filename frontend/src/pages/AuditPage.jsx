@@ -28,6 +28,8 @@ const ACTIONS = {
   row_corrected: ['success', 'Row fixed'],
   dashboard_exported: ['neutral', 'Dashboard exported'],
   errors_exported: ['neutral', 'Error report exported'],
+  dashboard_published: ['success', 'Dashboard published'],
+  dashboard_unpublished: ['neutral', 'Dashboard unpublished'],
   source_created: ['success', 'Data source added'],
   source_updated: ['neutral', 'Data source edited'],
   store_created: ['success', 'Store added'],
@@ -51,6 +53,7 @@ const ACTION_GROUPS = {
     label: 'Stores, products, sources',
     actions: ['source_created', 'source_updated', 'store_created', 'store_updated', 'product_created', 'product_updated'],
   },
+  published: { label: 'Published dashboards', actions: ['dashboard_published', 'dashboard_unpublished'] },
   exports: { label: 'Exports', actions: ['dashboard_exported', 'errors_exported'] },
 }
 

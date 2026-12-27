@@ -1,5 +1,5 @@
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatAmount, formatCompact, formatInteger, formatMonth } from '../../lib/format'
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { formatAmount, formatCompact, formatDate, formatDay, formatInteger, formatMonth, formatWeekday } from '../../lib/format'
 import { Card, CardHeader } from '../Card'
 import { ErrorNotice } from '../ErrorNotice'
 import { Skeleton } from '../Skeleton'
@@ -11,31 +11,35 @@ const SERIES = [
   { key: 'gross_margin', label: 'Gross margin', color: 'var(--chart-secondary)' },
 ]
 
-function MonthTooltip({ active, payload }) {
+function TrendTooltip({ active, payload }) {
   if (!active || !payload?.length) return null
-  const month = payload[0].payload
+  const point = payload[0].payload
   return (
     <ChartTooltip
-      title={formatMonth(month.month)}
-      note={month.partial && 'Only part of this month.'}
+      title={point.day ? `${formatWeekday(point.day)}, ${formatDate(point.day)}` : formatMonth(point.month)}
+      note={point.partial && 'Only part of this month.'}
       rows={[
-        ...SERIES.map(({ key, label, color }) => ({ label, color, value: formatAmount(month[key]) })),
-        { label: 'Transactions', value: formatInteger(month.transactions) },
+        ...SERIES.map(({ key, label, color }) => ({ label, color, value: formatAmount(point[key]) })),
+        { label: 'Transactions', value: formatInteger(point.transactions) },
       ]}
     />
   )
 }
 
-// R9: revenue and gross margin per month.
-export function TrendChart({ trend }) {
-  const months = trend.data ?? []
-  const partial = months.filter((m) => m.partial).map((m) => formatMonth(m.month))
+// R9: revenue and gross margin per month, or per day when the sales cover two months or less.
+export function TrendChart({ trend: monthly, daily }) {
+  const byDay = daily.data?.length > 0
+  const trend = byDay || daily.error ? daily : monthly
+  const loading = daily.loading || monthly.loading
+  const points = trend.data ?? []
+  const fewPoints = points.length < 3 // too few for a line: draw bars
+  const partial = points.filter((m) => m.partial).map((m) => formatMonth(m.month))
 
   return (
     <Card>
       <CardHeader
-        title="Monthly trend"
-        description={`TND per month.${partial.length ? ` ${partial.join(' and ')}: not a full month.` : ''}`}
+        title={byDay ? 'Daily trend' : 'Monthly trend'}
+        description={`TND per ${byDay ? 'day' : 'month'}.${partial.length ? ` ${partial.join(' and ')}: not a full month.` : ''}`}
         actions={
           <ul className="flex gap-4 text-sm text-secondary">
             {SERIES.map(({ key, label, color }) => (
@@ -51,16 +55,18 @@ export function TrendChart({ trend }) {
         <ErrorNotice error={trend.error} onRetry={trend.reload} />
       ) : (
         <div className="h-72 p-4">
-          {trend.loading ? (
+          {loading ? (
             <Skeleton className="h-full" />
           ) : (
             <ResponsiveContainer>
-              <LineChart data={months} margin={{ top: 8, right: 32, bottom: 0, left: 0 }}>
+              <ComposedChart data={points} barGap={2} maxBarSize={64} margin={{ top: 8, right: 32, bottom: 0, left: 0 }}>
                 <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-                <XAxis dataKey="month" tickFormatter={formatMonth} minTickGap={32} tickMargin={8} {...axisProps} />
+                <XAxis dataKey={byDay ? 'day' : 'month'} tickFormatter={byDay ? formatDay : formatMonth} minTickGap={32} tickMargin={8} {...axisProps} />
                 <YAxis tickFormatter={formatCompact} width={48} {...axisProps} />
-                <Tooltip content={<MonthTooltip />} cursor={{ stroke: 'var(--chart-muted)' }} />
-                {SERIES.map(({ key, label, color }) => (
+                <Tooltip content={<TrendTooltip />} cursor={fewPoints ? { fill: 'transparent' } : { stroke: 'var(--chart-muted)' }} />
+                {SERIES.map(({ key, label, color }) => fewPoints ? (
+                  <Bar key={key} dataKey={key} name={label} fill={color} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                ) : (
                   <Line
                     key={key}
                     dataKey={key}
@@ -68,13 +74,12 @@ export function TrendChart({ trend }) {
                     stroke={color}
                     strokeWidth={2}
                     type="linear"
-                    // One or two months draw no visible line: show the points.
-                    dot={months.length < 3 && { r: 4, fill: color, strokeWidth: 0 }}
+                    dot={false}
                     activeDot={{ r: 4, fill: color, stroke: 'var(--bg-surface)', strokeWidth: 2 }}
                     isAnimationActive={false}
                   />
                 ))}
-              </LineChart>
+              </ComposedChart>
             </ResponsiveContainer>
           )}
         </div>

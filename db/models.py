@@ -1,4 +1,4 @@
-"""Star schema (fact_sales + dimensions), app users, ETL support tables and the audit log.
+"""Star schema (fact_sales + dimensions), app users, ETL support tables, published dashboards, audit log.
 
 See docs/data-model.md for the KPI formulas built on these tables.
 """
@@ -166,6 +166,29 @@ class EtlErrorRow(Base):
     error_type: Mapped[str] = mapped_column(String(50))  # duplicate, missing_field, invalid_date...
     error_message: Mapped[str] = mapped_column(String(500))
     raw_data: Mapped[str] = mapped_column(Text)
+
+
+# ----------------------------------------------------- published dashboards
+
+
+class PublishedDashboard(Base):
+    """R8: a dashboard view the Data Analyst shares. Holds the filters only, never the numbers."""
+
+    __tablename__ = "published_dashboard"
+    __table_args__ = (
+        CheckConstraint("compare_with IN ('previous', 'year')", name="ck_published_compare"),
+    )
+
+    dashboard_id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    # Empty = no filter.
+    date_from: Mapped[date | None] = mapped_column(Date)
+    date_to: Mapped[date | None] = mapped_column(Date)
+    store_code: Mapped[str | None] = mapped_column(String(20))
+    category: Mapped[str | None] = mapped_column(String(100))
+    compare_with: Mapped[str] = mapped_column(String(10), default="previous")
+    published_by: Mapped[int] = mapped_column(ForeignKey("app_user.user_id"))
+    published_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 # ---------------------------------------------------------------- audit log

@@ -7,10 +7,10 @@ import { SelectField, TextField } from './Field'
 // Same rule as CODE in backend/schemas.py.
 const CODE = /^[A-Za-z0-9._-]+$/
 
-// Create or edit one record (a store, a product, a data source).
+// Create or edit one record (a store, a product, a data source, a published dashboard).
 // fields: [{ name, label, required?, code?, hint?, mono?, options?: [[value, label]], suggestions?: [text] }]
 // onSave(values) calls the API; if it throws, the dialog stays open and shows why.
-export function RecordDialog({ title, description, fields, initial = {}, onSave, onClose }) {
+export function RecordDialog({ title, description, fields, initial = {}, saveLabel = 'Save', saveIcon = Save, onSave, onClose }) {
   const [values, setValues] = useState(() =>
     Object.fromEntries(fields.map((f) => [f.name, initial[f.name] ?? f.options?.[0][0] ?? ''])),
   )
@@ -93,8 +93,8 @@ export function RecordDialog({ title, description, fields, initial = {}, onSave,
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" icon={Save} loading={saving}>
-            Save
+          <Button type="submit" icon={saveIcon} loading={saving}>
+            {saveLabel}
           </Button>
         </DialogFooter>
       </form>
