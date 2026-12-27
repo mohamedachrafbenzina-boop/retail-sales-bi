@@ -5,12 +5,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import NoReturn
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend import audit
 from backend.deps import ADMIN, ANALYST, get_db, require_roles
+from backend.export import csv_bytes
 from backend.schemas import ErrorRowOut, LoadOut, RowCorrection
 from db.models import AppUser, DimDate, EtlErrorRow, EtlLoadLog, FactSales
 from db.session import DATA_DIR
@@ -43,6 +44,26 @@ def load_errors(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Load not found.")
     query = select(EtlErrorRow).where(EtlErrorRow.load_id == load_id).order_by(EtlErrorRow.source_line)
     return list(db.scalars(query))
+
+
+@router.get("/loads/{load_id}/errors/export")
+def export_errors(
+    load_id: int,
+    db: Session = Depends(get_db),
+    user: AppUser = Depends(require_roles(ANALYST)),
+) -> Response:
+    """The error report of one load as CSV, to send back to the store."""
+    load = db.get(EtlLoadLog, load_id)
+    if load is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Load not found.")
+    query = select(EtlErrorRow).where(EtlErrorRow.load_id == load_id).order_by(EtlErrorRow.source_line)
+    rows = [[r.source_line, r.error_type, r.error_message, r.raw_data] for r in db.scalars(query)]
+    content = csv_bytes([["line", "problem", "reason", "original_row"], *rows])
+    audit.record(db, "errors_exported", user=user,
+                 detail=f"{len(rows):,} error rows of {load.file_name} (load {load_id}).")
+    db.commit()
+    return Response(content, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="errors_load_{load_id}.csv"'})
 
 
 @router.post("/errors/{error_id}/correct", response_model=ErrorRowOut)

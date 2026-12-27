@@ -1,6 +1,5 @@
 import { ChevronLeft, ChevronRight, RotateCcw, ScrollText } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card, CardHeader } from '../components/Card'
 import { DataTable } from '../components/DataTable'
@@ -8,17 +7,18 @@ import { EmptyState } from '../components/EmptyState'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { SelectField, TextField } from '../components/Field'
 import { PageHeader } from '../components/PageHeader'
+import { Status } from '../components/Status'
 import { toQuery } from '../lib/api'
 import { formatDateTime, formatInteger } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 
 const PAGE_SIZE = 50
 
-// One entry per action in backend/audit.py ACTIONS: [badge tone, label].
+// One entry per action in backend/audit.py ACTIONS: [status tone, label].
 const ACTIONS = {
   login: ['neutral', 'Logged in'],
   login_failed: ['danger', 'Failed login'],
-  user_created: ['brand', 'User created'],
+  user_created: ['success', 'User created'],
   user_updated: ['neutral', 'User edited'],
   user_deactivated: ['warning', 'User deactivated'],
   user_reactivated: ['success', 'User reactivated'],
@@ -26,6 +26,8 @@ const ACTIONS = {
   file_imported: ['success', 'File imported'],
   import_failed: ['danger', 'Import failed'],
   row_corrected: ['success', 'Row fixed'],
+  dashboard_exported: ['neutral', 'Dashboard exported'],
+  errors_exported: ['neutral', 'Error report exported'],
 }
 
 // The "What" filter: one choice can cover several actions.
@@ -39,13 +41,14 @@ const ACTION_GROUPS = {
   },
   imports: { label: 'Imports', actions: ['file_imported', 'import_failed'] },
   fixes: { label: 'Row fixes', actions: ['row_corrected'] },
+  exports: { label: 'Exports', actions: ['dashboard_exported', 'errors_exported'] },
 }
 
 const NO_FILTERS = { group: '', search: '', date_from: '', date_to: '' }
 
-function ActionBadge({ action }) {
+function ActionStatus({ action }) {
   const [tone, label] = ACTIONS[action] ?? ['neutral', action]
-  return <Badge tone={tone}>{label}</Badge>
+  return <Status tone={tone}>{label}</Status>
 }
 
 // Waits until typing stops, so the search doesn't call the API on every key.
@@ -63,20 +66,20 @@ const columns = [
     key: 'occurred_at',
     header: 'When',
     render: (e) => formatDateTime(e.occurred_at),
-    className: 'whitespace-nowrap text-muted',
+    className: 'num whitespace-nowrap text-secondary',
   },
   {
     key: 'username',
     header: 'User',
     // A failed login stores whatever was typed: cap long names, full text on hover.
     render: (e) => (
-      <span className="block max-w-36 truncate font-medium" title={e.username}>
+      <span className="num block max-w-36 truncate" title={e.username}>
         {e.username}
       </span>
     ),
   },
-  { key: 'action_type', header: 'What', render: (e) => <ActionBadge action={e.action_type} />, className: 'whitespace-nowrap' },
-  { key: 'detail', header: 'Details', className: 'min-w-72 break-words text-muted' },
+  { key: 'action_type', header: 'What', render: (e) => <ActionStatus action={e.action_type} />, className: 'whitespace-nowrap' },
+  { key: 'detail', header: 'Details', className: 'min-w-72 break-words text-secondary' },
 ]
 
 export default function AuditPage() {
@@ -116,12 +119,12 @@ export default function AuditPage() {
     <div className="space-y-6">
       <PageHeader
         title="Audit log"
-        description="Who did what, and when: logins, user changes, imports and row fixes. Newest first."
+        description="Who did what, and when: logins, user changes, imports, row fixes and exports. Newest first."
       />
 
       <Card className="p-4">
         <form
-          className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-start"
+          className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-start"
           onSubmit={(e) => e.preventDefault()}
           aria-label="Audit log filters"
         >
@@ -146,7 +149,7 @@ export default function AuditPage() {
             icon={RotateCcw}
             onClick={reset}
             disabled={!filtered}
-            className="col-span-2 justify-self-end lg:col-span-1 lg:mt-[1.625rem]"
+            className="col-span-2 justify-self-end lg:col-span-1 lg:mt-6"
           >
             Reset
           </Button>
@@ -202,7 +205,7 @@ export default function AuditPage() {
                 description={
                   filtered
                     ? 'Try another choice in “What”, a wider date range, or clear the search.'
-                    : 'Logins, user changes, imports and row fixes appear here as they happen.'
+                    : 'Logins, user changes, imports, row fixes and exports appear here as they happen.'
                 }
               />
             }

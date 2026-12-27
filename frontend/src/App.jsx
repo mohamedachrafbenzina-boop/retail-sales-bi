@@ -1,13 +1,17 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { useAuth } from './auth/AuthContext'
 import { RequireRole } from './auth/RequireRole'
 import { AppLayout } from './components/AppLayout'
+import { Skeleton } from './components/Skeleton'
 import { HOME_BY_ROLE } from './config/navigation'
 import AdminPage from './pages/AdminPage'
 import AnalystPage from './pages/AnalystPage'
 import AuditPage from './pages/AuditPage'
-import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
+
+// Loaded when first opened: the chart library is the biggest part of the app.
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 
 function HomeRedirect() {
   const { user, status } = useAuth()
@@ -29,7 +33,7 @@ export default function App() {
         <Route path="/admin" element={<RequireRole roles={['admin']}><AdminPage /></RequireRole>} />
         <Route path="/audit" element={<RequireRole roles={['admin']}><AuditPage /></RequireRole>} />
         <Route path="/analyst" element={<RequireRole roles={['analyst']}><AnalystPage /></RequireRole>} />
-        <Route path="/dashboard" element={<RequireRole roles={['analyst', 'manager']}><DashboardPage /></RequireRole>} />
+        <Route path="/dashboard" element={<RequireRole roles={['analyst', 'manager']}><Suspense fallback={<Skeleton className="h-96" />}><DashboardPage /></Suspense></RequireRole>} />
       </Route>
       <Route path="*" element={<HomeRedirect />} />
     </Routes>

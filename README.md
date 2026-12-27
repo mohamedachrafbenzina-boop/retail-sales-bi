@@ -8,7 +8,7 @@ React frontend (Vite)  ──HTTP/JSON──►  FastAPI backend  ──►  MyS
  frontend/  :5173                      backend/  :8000        retail_bi
 ```
 
-**Stack:** React · Vite · Tailwind CSS · React Router — FastAPI · SQLAlchemy · JWT — MySQL 8
+**Stack:** React · Vite · Tailwind CSS · React Router · Recharts — FastAPI · SQLAlchemy · JWT — MySQL 8
 
 ## Roles
 | Role | Can do | Pages |
@@ -71,13 +71,16 @@ backend/
   deps.py               DB session, current user, require_roles()
   schemas.py            Request/response shapes
   audit.py              record() an action in the audit log
+  export.py             Writes the dashboard as CSV, Excel or PDF
   routers/              auth, users, etl, dimensions, kpis, audit
 frontend/
   src/pages/            LoginPage, AdminPage, AuditPage, AnalystPage, DashboardPage
-  src/components/       Design system: Button, Field, Card, KpiCard, DataTable, Toast...
+  src/components/       Design system: Button, Field, Card, KpiStrip, DataTable, Status...
+  src/components/dashboard/  Filters, charts, rankings, comparison, export buttons
+  src/theme/            Dark and light mode (ThemeProvider, useTheme)
   src/config/navigation.js   Which role sees which page
   src/lib/api.js        All calls to the backend
-  src/index.css         Design tokens (colors, fonts)
+  src/index.css         Design tokens (colors for both themes, fonts, text sizes)
 db/
   models.py             All tables (star schema, users, ETL logs)
   session.py            Database connection
@@ -123,19 +126,20 @@ A Data Analyst can **fix a rejected row** from the error report: the corrected r
 | R4 | Import sales files | `routers/etl.py` `/etl/import`, `etl/pipeline.py` | `AnalystPage` | ✅ |
 | R5 | Validate, clean, error report, fix rejected rows | `etl/pipeline.py`, `/etl/loads/{id}/errors`, `/etl/errors/{id}/correct` | `AnalystPage` | ✅ matches the manifest exactly |
 | R6 | Manage dimensions | `routers/dimensions.py` | — | 🟡 read-only API |
-| R7 | Define KPIs | `routers/kpis.py` | — | ✅ formulas + `/kpis/summary` |
+| R7 | Define KPIs | `routers/kpis.py` | — | ✅ formulas and API, 🟡 no page listing them yet |
 | R8 | Build and publish dashboards | — | `DashboardPage` | 🟡 |
-| R9 | Executive dashboard | `/kpis/summary` | `DashboardPage` | 🟡 KPI cards done, trend chart to do |
-| R10, R11 | Store ranking, best/worst products | to do | placeholders | ❌ |
-| R12 | Period comparison | to do | — | ❌ |
-| R13 | Filters | `/kpis/summary` params | `DashboardPage` | ✅ date, store, category |
-| R14 | Export PDF / Excel / CSV | to do | — | ❌ |
-| — | Audit log (team addition) | `backend/audit.py`, `routers/audit.py` `/audit` | `AuditPage` | ✅ logins, user changes, imports, row fixes |
+| R9 | Executive dashboard | `/kpis/summary`, `/kpis/trend` | `DashboardPage`, `dashboard/TrendChart` | ✅ |
+| R10, R11 | Store ranking, best/worst products | `/kpis/stores`, `/kpis/products` | `dashboard/StoreChart`, `dashboard/Rankings` | ✅ click a store to filter |
+| R12 | Period comparison | `/kpis/comparison` | `dashboard/PeriodComparison` | ✅ previous period or last year |
+| R13 | Filters | params of every `/kpis` route | `DashboardPage` | ✅ date, store, category |
+| R14 | Export PDF / Excel / CSV | `/kpis/export`, `backend/export.py` | `dashboard/ExportButtons` | ✅ follows the filters |
+| — | Audit log (team addition) | `backend/audit.py`, `routers/audit.py` `/audit` | `AuditPage` | ✅ logins, user changes, imports, row fixes, exports |
 
 ## UI/UX rules (apply to every page)
-1. **Visual hierarchy:** KPI cards at the top, charts in the middle, tables at the bottom.
+1. **Visual hierarchy:** KPI strip at the top, charts in the middle, tables at the bottom.
 2. **One design system:** use the components in `src/components/` and the tokens in
-   `src/index.css` (`bg-surface`, `text-muted`, `bg-brand`...). No Bootstrap, no one-off colors.
+   `src/index.css` (`bg-surface`, `text-muted`, `border-line`, `bg-primary`...). No Bootstrap, no one-off colors,
+   shadows or gradients. Numbers, dates and IDs use the `num` class. Check dark **and** light mode.
 3. **Role-based navigation:** add pages to `src/config/navigation.js` with their roles.
 4. **Loading and empty states:** skeletons while loading (`loading` prop), an `EmptyState`
    that says why it's empty and what to do.

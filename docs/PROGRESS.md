@@ -4,14 +4,14 @@ What is built, who built it, where the code is, how it was checked, and **what e
 changes if you touch it**. Read this before starting a task. Update it in the same pull request
 when you finish one.
 
-Last update: 21 Dec 2026
+Last update: 27 Dec 2026
 
 ## Team
 
 | Person | GitHub | Role in the project |
 |---|---|---|
 | Achraf Benzina | @mohamedachrafbenzina-boop | Repo setup, backend, frontend base, import pipeline (Sprint 1) |
-| Syrine Dahmen | _(add when invited)_ | ClickUp planning: user stories and sprints |
+| Syrine Dahmen | @syrinedahmen755-ux | ClickUp planning: user stories and sprints |
 | Yossri | _(add when invited)_ | _(Sprint 2 tasks, to split in ClickUp)_ |
 
 ## Status at a glance
@@ -26,11 +26,11 @@ Last update: 21 Dec 2026
 | R6 | Manage dimensions (stores, products) | 🟡 read-only API · **edit open** | Achraf (API) |
 | R7 | Define KPIs | ✅ formulas + `/kpis/summary` · KPI page open | Achraf |
 | R8 | Build and publish dashboards | ⬜ open | |
-| R9 | Executive dashboard | 🟡 KPI cards ✅ · **trend chart open** | Achraf (cards) |
-| R10, R11 | Store ranking, best/worst products | ⬜ open (placeholders on dashboard) | |
-| R12 | Period comparison | ⬜ open | |
+| R9 | Executive dashboard | ✅ KPI strip + monthly trend | Achraf |
+| R10, R11 | Store ranking, best/worst products | ✅ | Achraf |
+| R12 | Period comparison | ✅ previous period or last year | Achraf |
 | R13 | Filters | ✅ date, store, category | Achraf |
-| R14 | Export PDF / Excel / CSV | ⬜ open | |
+| R14 | Export PDF / Excel / CSV | ✅ | Achraf |
 | — | Audit log | ✅ not in the brief, added by team decision (21 Dec) | Achraf |
 
 ## ClickUp ↔ code (Sprint 1)
@@ -45,8 +45,8 @@ Last update: 21 Dec 2026
 | Validate and clean data + error report | ✅ code done (mark in ClickUp) | 6/6 |
 | View audit logs | ✅ code done (mark in ClickUp) | 5/5 |
 
-Sprint 2 (KPIs, dashboard, rankings, periods, export, testing, docs): not started except the KPI
-API and dashboard filters listed above.
+Sprint 2: the code for the trend, rankings, period comparison and export (R9–R12, R14) is done.
+Still open: R8 publish, the KPI definitions page (R7), source settings (R3), editing dimensions (R6).
 
 ---
 
@@ -68,6 +68,7 @@ By Achraf Benzina (with Claude Code). Each line is a commit on `main`.
 | 21 Dec | **Sprint 1 closed:** edit user + reset password (R2), fix and load rejected rows (R5), shared `Dialog` component |
 | 21 Dec | December 2026 sample sales; team guide (`docs/TEAM_GUIDE.md`) |
 | 21 Dec | **Audit log**: `audit_log` table, recording, `/audit` page for the Admin |
+| 27 Dec | **New design** with dark and light mode, and the full **executive dashboard**: trend, store and product rankings, period comparison, export |
 
 ---
 
@@ -141,22 +142,34 @@ By Achraf Benzina (with Claude Code). Each line is a commit on `main`.
   amount, counts +1/−1, second fix refused, real duplicate refused, 403 for managers) + the full import check again + browser and phone width.
 - **⚠️ Dashboards read only `fact_sales`.** Any change to what gets loaded changes every KPI.
 
-### 6. KPIs and executive dashboard (R7, R9, R13)
+### 6. KPIs and executive dashboard (R7, R9–R14)
 - **Done:** `GET /kpis/summary` (revenue, gross margin, margin %, quantity, transactions, average basket,
   units per transaction, return rate) with filters date from/to, store, category, product; `GET /kpis/definitions`.
-  `/dashboard` shows 4 KPI cards and the filters.
-- **Code:** `backend/routers/kpis.py`, `frontend/src/pages/DashboardPage.jsx`.
-- **Open:** trend chart (R9), store/product rankings (R10–R11), period comparison (R12), publish (R8), export (R14): placeholders are already on the dashboard.
+  The same filters work on all the routes below.
+
+  | Route | Section on `/dashboard` |
+  |---|---|
+  | `/kpis/summary` | KPI strip |
+  | `/kpis/trend` | Monthly trend: revenue and gross margin; says which months are not full |
+  | `/kpis/stores` | Store comparison and ranking. Click a store to filter, click again to clear. Always lists all stores |
+  | `/kpis/products` | 10 best and 10 worst products by revenue |
+  | `/kpis/comparison?versus=previous` or `year` | Period comparison. With no dates chosen it compares the last 30 days of sales |
+  | `/kpis/export?format=csv`, `xlsx` or `pdf` | Export buttons. Same numbers and filters as the screen; written to the audit log |
+
+- **Code:** `backend/routers/kpis.py`, `backend/export.py`, `frontend/src/pages/DashboardPage.jsx` (loads the data)
+  and one file per section in `frontend/src/components/dashboard/`.
+- **Tested:** 58 API checks (every number against separate SQL, roles, the 3 export files, audit entries, empty periods) + browser.
+- **Open:** publish (R8), a page listing the KPI definitions (R7).
 - **⚠️ KPI formulas live only in `backend/routers/kpis.py`** (and `docs/data-model.md`). Charts and exports must call the API, never recompute.
-  Whoever builds charts and whoever builds rankings both edit `DashboardPage.jsx`: agree who owns which section, or put each in its own component file.
+  A new section gets its own file in `components/dashboard/`.
 
 ### 7. Audit log — ClickUp: View audit logs
 - **What:** the Admin's **Audit log** page (`/audit`) lists who did what, and when, newest first, 50 per page.
-  Filters: type (logins, failed logins only, user changes, imports, row fixes), text search (user, file name…), dates.
+  Filters: type (logins, failed logins only, user changes, imports, row fixes, exports), text search (user, file name…), dates.
 - **Recorded:** login · failed login with the real reason (unknown username / wrong password / deactivated: the person
   still only sees "Wrong username or password") · user created, edited, deactivated, reactivated, password reset
   (with what changed, e.g. `role analyst -> manager`) · file imported (rows loaded/rejected) · import failed (wrong type,
-  broken file, or nothing loaded, e.g. already imported) · rejected row fixed. Refused actions (a fix that still fails,
+  broken file, or nothing loaded, e.g. already imported) · rejected row fixed · dashboard or error report exported. Refused actions (a fix that still fails,
   an edit that changes nothing) are not recorded. Command-line imports (`python -m etl.pipeline`) are not recorded:
   no one is logged in.
 - **Never** a password or token in the log (checked by the tests).
@@ -166,13 +179,19 @@ By Achraf Benzina (with Claude Code). Each line is a commit on `main`.
 - **Tested:** 36 API checks (each action, reasons, no-change edits not logged, no passwords stored, 401/403 for
   non-admins, filters, search, dates, paging) + the 55 login/role checks and 28 edit/fix checks again + browser and phone width.
 - **Existing database:** run `python -m db.init_db` once: it adds the new table and leaves everything else alone.
-- **⚠️ When you add an action** (export R14, settings R3, dimension edits R6): call `audit.record(db, "...", user=...)`
+- **⚠️ When you add an action** (settings R3, dimension edits R6): call `audit.record(db, "...", user=...)`
   before `db.commit()`, add the name to `ACTIONS` in `backend/audit.py` and a label in `AuditPage.jsx`.
 
 ### 8. Design system (UI/UX rules)
-- **What:** shared components (`Button`, `Field`, `Card`, `KpiCard`, `DataTable`, `EmptyState`, `Skeleton`, `Toast`, `Badge`…) and color tokens.
-- **Code:** `frontend/src/components/`, tokens in `frontend/src/index.css`.
-- **⚠️ Changing a shared component changes every page.** Use the tokens (`bg-surface`, `text-muted`, `bg-brand`…), never raw Tailwind colors.
+- **What:** shared components (`Button`, `Field`, `Card`, `KpiStrip`, `DataTable`, `Status`, `EmptyState`, `Skeleton`, `Toast`…) and design tokens.
+- **Code:** `frontend/src/components/`, tokens in `frontend/src/index.css`, dark/light mode in `frontend/src/theme/`.
+- **⚠️ Changing a shared component changes every page.** Use the tokens (`bg-surface`, `text-muted`, `border-line`, `bg-primary`…), never raw Tailwind colors.
+- **Look (27 Dec 2026):** a financial-terminal style. Near-black or off-white background, thin lines instead of shadows, no decorative color:
+  green, amber and red only mean good, check, bad. Two fonts from Google Fonts (they need internet, otherwise a system font shows):
+  Instrument Sans for text, JetBrains Mono (`num` class) for every number, date and ID. Five text sizes, `text-xs` to `text-xl`.
+- **Dark and light:** the switch is in the sidebar and on the login page; the choice is remembered in the browser. Each token has a value
+  per theme in `index.css`, so a page that uses tokens works in both. Never write a color in a component, and look at both themes.
+- **Tested:** all 5 pages in both themes at 375 px and 1280 px: no sideways scroll, every text at least 4.5:1 contrast.
 
 ---
 
@@ -188,7 +207,7 @@ By Achraf Benzina (with Claude Code). Each line is a commit on `main`.
 | `backend/audit.py` | what the audit log records | Achraf |
 | `frontend/src/components/*`, `index.css` | every page | whole team |
 | `frontend/src/config/navigation.js` | who sees which page | Achraf |
-| `frontend/src/pages/DashboardPage.jsx` | charts, rankings, periods all live here | owners of R9–R12 |
+| `DashboardPage.jsx`, `components/dashboard/*` | charts, rankings, periods, export buttons | Achraf |
 
 GitHub enforces part of this: `.github/CODEOWNERS` asks the owner to review any pull request that touches their files.
 

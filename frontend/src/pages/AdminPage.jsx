@@ -1,7 +1,6 @@
-import { Activity, CircleAlert, FileClock, Pencil, Save, UserPlus, Users, UserCheck } from 'lucide-react'
+import { FileClock, Pencil, Save, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
-import { Badge, LoadStatusBadge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card, CardHeader } from '../components/Card'
 import { DataTable } from '../components/DataTable'
@@ -9,8 +8,9 @@ import { Dialog, DialogFooter } from '../components/Dialog'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { SelectField, TextField } from '../components/Field'
-import { KpiCard, KpiGrid } from '../components/KpiCard'
+import { Kpi, KpiStrip } from '../components/KpiStrip'
 import { PageHeader } from '../components/PageHeader'
+import { LoadStatus, Status } from '../components/Status'
 import { useToast } from '../components/Toast'
 import { ROLES } from '../config/navigation'
 import { apiFetch } from '../lib/api'
@@ -71,7 +71,7 @@ function NewUserForm({ onCreated }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5 lg:items-start">
+    <form onSubmit={handleSubmit} noValidate className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-start">
       <TextField
         label="Username"
         value={values.username}
@@ -97,7 +97,7 @@ function NewUserForm({ onCreated }) {
         hint="At least 8 characters."
         autoComplete="new-password"
       />
-      <Button type="submit" icon={UserPlus} loading={saving} className="lg:mt-[1.625rem]">
+      <Button type="submit" icon={UserPlus} loading={saving} className="lg:mt-6">
         Add user
       </Button>
     </form>
@@ -156,7 +156,7 @@ function EditUserDialog({ user, isMe, onClose, onChanged }) {
   return (
     <Dialog open onClose={onClose} title={`Edit ${user.username}`} description="The username can’t be changed.">
       <form onSubmit={handleSubmit} noValidate>
-        <div className="grid gap-4 p-5">
+        <div className="grid gap-4 p-4">
           <TextField label="Full name" value={values.full_name} onChange={update('full_name')} error={errors.full_name} />
           <SelectField
             label="Role"
@@ -228,17 +228,17 @@ export default function AdminPage() {
       render: (u) => (
         <div>
           <p className="font-medium">{u.full_name}</p>
-          <p className="text-xs text-muted">{u.username}</p>
+          <p className="num text-muted">{u.username}</p>
         </div>
       ),
     },
-    { key: 'role', header: 'Role', render: (u) => <Badge tone="brand">{ROLES[u.role]}</Badge> },
+    { key: 'role', header: 'Role', render: (u) => ROLES[u.role], className: 'whitespace-nowrap' },
     {
       key: 'is_active',
       header: 'Status',
-      render: (u) => <Badge tone={u.is_active ? 'success' : 'neutral'}>{u.is_active ? 'Active' : 'Deactivated'}</Badge>,
+      render: (u) => <Status tone={u.is_active ? 'success' : 'neutral'}>{u.is_active ? 'Active' : 'Deactivated'}</Status>,
     },
-    { key: 'created_at', header: 'Created', render: (u) => formatDateTime(u.created_at), className: 'text-muted' },
+    { key: 'created_at', header: 'Created', render: (u) => formatDateTime(u.created_at), className: 'num whitespace-nowrap text-secondary' },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -249,14 +249,14 @@ export default function AdminPage() {
             Edit
           </Button>
           {u.user_id === me.user_id ? (
-            <span className="inline-flex h-8 w-[6.5rem] items-center justify-center text-xs text-subtle">You</span>
+            <span className="inline-flex h-8 w-28 items-center justify-center font-sans text-muted">You</span>
           ) : (
             <Button
               size="sm"
               variant={u.is_active ? 'danger' : 'secondary'}
               loading={busyId === u.user_id}
               onClick={() => toggleActive(u)}
-              className="w-[6.5rem]"
+              className="w-28"
             >
               {u.is_active ? 'Deactivate' : 'Reactivate'}
             </Button>
@@ -267,17 +267,17 @@ export default function AdminPage() {
   ]
 
   const loadColumns = [
-    { key: 'file_name', header: 'File', className: 'font-medium' },
-    { key: 'sales_from', header: 'Sales period', render: (l) => formatPeriod(l.sales_from, l.sales_to) },
-    { key: 'started_at', header: 'Imported', render: (l) => formatDateTime(l.started_at), className: 'text-muted' },
-    { key: 'status', header: 'Status', render: (l) => <LoadStatusBadge status={l.status} /> },
+    { key: 'file_name', header: 'File', className: 'num whitespace-nowrap' },
+    { key: 'sales_from', header: 'Sales period', render: (l) => formatPeriod(l.sales_from, l.sales_to), className: 'num whitespace-nowrap' },
+    { key: 'started_at', header: 'Imported', render: (l) => formatDateTime(l.started_at), className: 'num whitespace-nowrap text-secondary' },
+    { key: 'status', header: 'Status', render: (l) => <LoadStatus status={l.status} />, className: 'whitespace-nowrap' },
     { key: 'rows_read', header: 'Read', align: 'right', render: (l) => formatInteger(l.rows_read) },
     { key: 'rows_loaded', header: 'Loaded', align: 'right', render: (l) => formatInteger(l.rows_loaded) },
     {
       key: 'rows_rejected',
       header: 'Rejected',
       align: 'right',
-      render: (l) => <span className={l.rows_rejected ? 'font-medium text-danger' : ''}>{formatInteger(l.rows_rejected)}</span>,
+      render: (l) => <span className={l.rows_rejected ? 'text-warning' : ''}>{formatInteger(l.rows_rejected)}</span>,
     },
   ]
 
@@ -285,18 +285,17 @@ export default function AdminPage() {
     <div className="space-y-6">
       <PageHeader title="Users & loads" description="Manage who can use the platform and watch data loads." />
 
-      <KpiGrid>
-        <KpiCard label="Users" icon={Users} loading={users.loading} value={formatInteger(userList.length)} detail="All accounts" />
-        <KpiCard label="Active users" icon={UserCheck} loading={users.loading} value={formatInteger(activeCount)} detail={`${userList.length - activeCount} deactivated`} />
-        <KpiCard label="Recent loads" icon={FileClock} loading={loads.loading} value={formatInteger(loadList.length)} detail="Last 50 files" />
-        <KpiCard
-          label="Loads needing attention"
-          icon={problemLoads ? CircleAlert : Activity}
+      <KpiStrip label="Users and loads">
+        <Kpi label="Users" loading={users.loading} value={formatInteger(userList.length)} detail="All accounts" />
+        <Kpi label="Active users" loading={users.loading} value={formatInteger(activeCount)} detail={`${userList.length - activeCount} deactivated`} />
+        <Kpi label="Recent loads" loading={loads.loading} value={formatInteger(loadList.length)} detail="Last 50 files" />
+        <Kpi
+          label="Loads to check"
           loading={loads.loading}
           value={formatInteger(problemLoads)}
-          detail={problemLoads ? 'Not loaded, or with rejected rows' : 'All loads healthy'}
+          detail={<Status tone={problemLoads ? 'warning' : 'success'}>{problemLoads ? 'Not loaded, or with rejected rows' : 'All loads healthy'}</Status>}
         />
-      </KpiGrid>
+      </KpiStrip>
 
       <Card>
         <CardHeader title="Add a user" description="They log in with this username and the temporary password." />
@@ -313,45 +312,43 @@ export default function AdminPage() {
         />
       )}
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card>
-          <CardHeader title="Users" description="Edit names, roles and passwords. Deactivated users can’t log in." />
-          {users.error ? (
-            <ErrorNotice error={users.error} onRetry={users.reload} />
-          ) : (
-            <DataTable
-              caption="Users"
-              columns={userColumns}
-              rows={userList}
-              rowKey={(u) => u.user_id}
-              loading={users.loading}
-              empty={<EmptyState icon={Users} title="No users yet" />}
-            />
-          )}
-        </Card>
+      <Card>
+        <CardHeader title="Users" description="Edit names, roles and passwords. Deactivated users can’t log in." />
+        {users.error ? (
+          <ErrorNotice error={users.error} onRetry={users.reload} />
+        ) : (
+          <DataTable
+            caption="Users"
+            columns={userColumns}
+            rows={userList}
+            rowKey={(u) => u.user_id}
+            loading={users.loading}
+            empty={<EmptyState icon={Users} title="No users yet" />}
+          />
+        )}
+      </Card>
 
-        <Card>
-          <CardHeader title="Load monitor" description="Every imported file, newest first." />
-          {loads.error ? (
-            <ErrorNotice error={loads.error} onRetry={loads.reload} />
-          ) : (
-            <DataTable
-              caption="Data loads"
-              columns={loadColumns}
-              rows={loadList}
-              rowKey={(l) => l.load_id}
-              loading={loads.loading}
-              empty={
-                <EmptyState
-                  icon={FileClock}
-                  title="No loads yet"
-                  description="When a Data Analyst imports a sales file, it shows up here with its status."
-                />
-              }
-            />
-          )}
-        </Card>
-      </div>
+      <Card>
+        <CardHeader title="Load monitor" description="Every imported file, newest first." />
+        {loads.error ? (
+          <ErrorNotice error={loads.error} onRetry={loads.reload} />
+        ) : (
+          <DataTable
+            caption="Data loads"
+            columns={loadColumns}
+            rows={loadList}
+            rowKey={(l) => l.load_id}
+            loading={loads.loading}
+            empty={
+              <EmptyState
+                icon={FileClock}
+                title="No loads yet"
+                description="When a Data Analyst imports a sales file, it shows up here with its status."
+              />
+            }
+          />
+        )}
+      </Card>
     </div>
   )
 }

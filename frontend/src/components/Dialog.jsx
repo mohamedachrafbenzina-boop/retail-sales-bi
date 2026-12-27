@@ -21,19 +21,19 @@ export function Dialog({ open, onClose, title, description, children, className 
         event.preventDefault()
         onClose()
       }}
-      className={`m-auto w-[calc(100%-2rem)] rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-ink/40 ${className}`}
+      className={`m-auto w-[calc(100%-2rem)] rounded-md border border-line bg-surface p-0 text-ink backdrop:bg-black/60 ${className}`}
     >
-      <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+      <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
         <div>
           <h2 id={titleId} className="text-base font-semibold">
             {title}
           </h2>
-          {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+          {description && <p className="text-sm text-secondary">{description}</p>}
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink"
+          className="rounded-md p-2 text-secondary hover:bg-subtle hover:text-ink"
           aria-label="Close"
         >
           <X className="size-4" aria-hidden="true" />
@@ -46,5 +46,5 @@ export function Dialog({ open, onClose, title, description, children, className 
 
 // Buttons row at the bottom of a dialog form.
 export function DialogFooter({ children }) {
-  return <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4">{children}</footer>
+  return <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">{children}</footer>
 }

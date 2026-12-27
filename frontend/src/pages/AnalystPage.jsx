@@ -1,6 +1,5 @@
-import { CircleAlert, FileCheck2, FileSpreadsheet, FileWarning, Rows3, UploadCloud, Wrench, X } from 'lucide-react'
+import { CircleAlert, Download, FileCheck2, FileSpreadsheet, FileWarning, UploadCloud, Wrench, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Badge, LoadStatusBadge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card, CardHeader } from '../components/Card'
 import { DataTable } from '../components/DataTable'
@@ -8,10 +7,11 @@ import { Dialog, DialogFooter } from '../components/Dialog'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { SelectField, TextField } from '../components/Field'
-import { KpiCard, KpiGrid } from '../components/KpiCard'
+import { Kpi, KpiStrip } from '../components/KpiStrip'
 import { PageHeader } from '../components/PageHeader'
+import { LoadStatus, Status } from '../components/Status'
 import { useToast } from '../components/Toast'
-import { apiFetch } from '../lib/api'
+import { apiDownload, apiFetch } from '../lib/api'
 import { formatDateTime, formatInteger, formatPeriod } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 
@@ -76,18 +76,19 @@ function FixRowDialog({ row, onClose, onFixed }) {
       className="max-w-3xl"
     >
       <form onSubmit={handleSubmit} noValidate>
-        <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5">
-          <p className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
-            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <div className="max-h-[65vh] space-y-4 overflow-y-auto p-4">
+          <p className="flex items-start gap-2 rounded-md border border-negative px-3 py-2 text-sm text-negative" role="alert">
+            <CircleAlert className="h-5 w-4 shrink-0" aria-hidden="true" />
             {problem}
           </p>
           {ROW_FIELDS.map(([group, fields]) => (
             <fieldset key={group}>
-              <legend className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">{group}</legend>
+              <legend className="label-micro mb-2">{group}</legend>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {fields.map(([name, label, hint]) => (
                   <TextField
                     key={name}
+                    mono
                     name={name}
                     label={label}
                     hint={hint}
@@ -166,7 +167,7 @@ function ImportCard({ onImported }) {
   return (
     <Card>
       <CardHeader title="Import sales file" description="CSV or Excel export from a store’s POS, up to 50 MB." />
-      <div className="p-5">
+      <div className="p-4">
         <label
           onDragOver={(e) => {
             e.preventDefault()
@@ -178,13 +179,13 @@ function ImportCard({ onImported }) {
             setDragging(false)
             choose(e.dataTransfer.files[0])
           }}
-          className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
-            dragging ? 'border-brand bg-brand-soft' : fileError ? 'border-danger/50 bg-danger-soft/40' : 'border-line-strong hover:border-brand hover:bg-canvas'
+          className={`flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-6 py-8 text-center has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${
+            dragging ? 'border-ink bg-subtle' : fileError ? 'border-negative' : 'border-control hover:border-ink hover:bg-subtle'
           }`}
         >
-          <UploadCloud className="size-8 text-brand" aria-hidden="true" />
+          <UploadCloud className="size-5 text-secondary" aria-hidden="true" />
           <span className="mt-3 text-sm font-semibold text-ink">Drop a file here, or click to choose</span>
-          <span className="mt-1 text-sm text-muted">.csv, .xlsx</span>
+          <span className="num mt-1 text-sm text-muted">.csv, .xlsx</span>
           <input
             ref={inputRef}
             type="file"
@@ -195,19 +196,19 @@ function ImportCard({ onImported }) {
           />
         </label>
 
-        <div id="import-file-message" className="mt-3 min-h-6">
+        <div id="import-file-message" className="mt-3 empty:hidden">
           {fileError && (
-            <p className="flex items-center gap-1.5 text-sm text-danger" role="alert">
+            <p className="flex items-center gap-2 text-sm text-negative" role="alert">
               <CircleAlert className="size-4" aria-hidden="true" />
               {fileError}
             </p>
           )}
           {file && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-canvas px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-canvas px-3 py-2">
               <span className="flex min-w-0 items-center gap-2 text-sm">
-                <FileSpreadsheet className="size-4 shrink-0 text-success" aria-hidden="true" />
-                <span className="truncate font-medium">{file.name}</span>
-                <span className="text-muted">{(file.size / 1024).toFixed(0)} KB</span>
+                <FileSpreadsheet className="size-4 shrink-0 text-secondary" aria-hidden="true" />
+                <span className="num truncate">{file.name}</span>
+                <span className="num whitespace-nowrap text-muted">{(file.size / 1024).toFixed(0)} KB</span>
               </span>
               <span className="flex gap-2">
                 <Button variant="ghost" size="sm" icon={X} onClick={clear} disabled={uploading}>
@@ -225,20 +226,71 @@ function ImportCard({ onImported }) {
   )
 }
 
+// R5: every row of the file must end up either loaded or rejected.
+function Reconciliation({ load }) {
+  const balanced = load.rows_read === load.rows_loaded + load.rows_rejected
+  const cells = [
+    ['Rows read', load.rows_read],
+    ['Loaded', load.rows_loaded],
+    ['Rejected', load.rows_rejected],
+  ]
+  return (
+    <dl className="flex flex-wrap items-end gap-x-8 gap-y-3 border-b border-line px-4 py-3">
+      {cells.map(([label, value]) => (
+        <div key={label}>
+          <dt className="label-micro">{label}</dt>
+          <dd className="num text-base text-ink">{formatInteger(value)}</dd>
+        </div>
+      ))}
+      <div>
+        <dt className="label-micro">Reconciliation</dt>
+        <dd className="text-sm leading-6">
+          <Status tone={balanced ? 'success' : 'danger'}>
+            {balanced ? 'Loaded + rejected = read' : 'Rows are missing: import the file again'}
+          </Status>
+        </dd>
+      </div>
+      <div>
+        <dt className="label-micro">Status</dt>
+        <dd className="text-sm leading-6">
+          <LoadStatus status={load.status} />
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
 function ErrorReport({ loads, selectedId, onSelect, onCorrected }) {
   const errors = useApiData(selectedId ? `/etl/loads/${selectedId}/errors` : null)
   const [fixing, setFixing] = useState(null)
+  const [exporting, setExporting] = useState(false)
+  const toast = useToast()
+  const load = loads.find((l) => l.load_id === selectedId)
   const rows = errors.data ?? []
   const counts = rows.reduce((all, row) => ({ ...all, [row.error_type]: (all[row.error_type] ?? 0) + 1 }), {})
+
+  async function exportCsv() {
+    setExporting(true)
+    const fileName = `errors_${load.file_name.replace(/\.\w+$/, '')}.csv`
+    try {
+      await apiDownload(`/etl/loads/${selectedId}/errors/export`, fileName)
+      toast.success('Error report exported', fileName)
+    } catch (error) {
+      toast.error('Couldn’t export the error report', error.message)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const columns = [
     { key: 'source_line', header: 'Line', align: 'right' },
     {
       key: 'error_type',
       header: 'Problem',
-      render: (r) => <Badge tone={errorTone(r.error_type)}>{errorLabel(r.error_type)}</Badge>,
+      render: (r) => <Status tone={errorTone(r.error_type)}>{errorLabel(r.error_type)}</Status>,
+      className: 'whitespace-nowrap',
     },
-    { key: 'error_message', header: 'What’s wrong', className: 'min-w-64' },
+    { key: 'error_message', header: 'What’s wrong', className: 'min-w-72 max-w-[60ch]' },
     {
       // Before the raw row so it stays on screen when the table scrolls sideways.
       key: 'actions',
@@ -254,7 +306,7 @@ function ErrorReport({ loads, selectedId, onSelect, onCorrected }) {
       key: 'raw_data',
       header: 'Original row',
       render: (r) => (
-        <code className="block max-w-56 truncate font-mono text-xs text-muted" title={r.raw_data}>
+        <code className="block max-w-56 truncate num text-muted" title={r.raw_data}>
           {r.raw_data}
         </code>
       ),
@@ -268,30 +320,36 @@ function ErrorReport({ loads, selectedId, onSelect, onCorrected }) {
         description="Rows that were rejected during a load, and why. Fix a row to load it."
         actions={
           loads.length > 0 && (
-            <SelectField
-              label="Load"
-              className="w-72 [&_label]:sr-only"
-              value={selectedId ?? ''}
-              onChange={(e) => onSelect(Number(e.target.value))}
-            >
-              {loads.map((l) => (
-                <option key={l.load_id} value={l.load_id}>
-                  {l.file_name}
-                  {l.sales_from ? ` · sales ${formatPeriod(l.sales_from, l.sales_to)}` : ''} · imported{' '}
-                  {formatDateTime(l.started_at)}
-                </option>
-              ))}
-            </SelectField>
+            <>
+              <SelectField
+                label="Load"
+                className="w-full sm:w-72 [&_label]:sr-only"
+                value={selectedId ?? ''}
+                onChange={(e) => onSelect(Number(e.target.value))}
+              >
+                {loads.map((l) => (
+                  <option key={l.load_id} value={l.load_id}>
+                    {l.file_name}
+                    {l.sales_from ? ` · sales ${formatPeriod(l.sales_from, l.sales_to)}` : ''} · imported{' '}
+                    {formatDateTime(l.started_at)}
+                  </option>
+                ))}
+              </SelectField>
+              <Button variant="secondary" icon={Download} loading={exporting} disabled={!rows.length} onClick={exportCsv}>
+                Export CSV
+              </Button>
+            </>
           )
         }
       />
+      {load && <Reconciliation load={load} />}
       {Object.keys(counts).length > 0 && (
-        <ul className="flex flex-wrap gap-2 border-b border-line px-5 py-3" aria-label="Errors by type">
+        <ul className="flex flex-wrap gap-x-6 gap-y-1 border-b border-line px-4 py-3" aria-label="Errors by type">
           {Object.entries(counts).map(([type, count]) => (
             <li key={type} title={ERROR_TYPES[type]?.help}>
-              <Badge tone={errorTone(type)}>
-                {errorLabel(type)}: {formatInteger(count)}
-              </Badge>
+              <Status tone={errorTone(type)}>
+                {errorLabel(type)} <span className="num">{formatInteger(count)}</span>
+              </Status>
             </li>
           ))}
         </ul>
@@ -346,18 +404,17 @@ export default function AnalystPage() {
     <div className="space-y-6">
       <PageHeader title="Import & errors" description="Load store sales files and check what the cleaning rejected." />
 
-      <KpiGrid>
-        <KpiCard label="Files loaded" icon={FileSpreadsheet} loading={loads.loading} value={formatInteger(loadList.length)} detail="Last 50 loads" />
-        <KpiCard label="Rows loaded" icon={Rows3} loading={loads.loading} value={formatInteger(totals.loaded)} detail="Into fact_sales" />
-        <KpiCard label="Rows rejected" icon={FileWarning} loading={loads.loading} value={formatInteger(totals.rejected)} detail="See the error report" />
-        <KpiCard
-          label="Last load"
-          icon={FileCheck2}
+      <KpiStrip label="Imports">
+        <Kpi label="Files imported" loading={loads.loading} value={formatInteger(loadList.length)} detail="Last 50 loads" />
+        <Kpi label="Rows loaded" loading={loads.loading} value={formatInteger(totals.loaded)} detail="Now in the sales data" />
+        <Kpi label="Rows rejected" loading={loads.loading} value={formatInteger(totals.rejected)} detail="See the error report" />
+        <Kpi
+          label="Last file, rows loaded"
           loading={loads.loading}
-          value={last ? <LoadStatusBadge status={last.status} /> : '—'}
-          detail={last ? `Imported ${formatDateTime(last.started_at)}` : 'Nothing imported yet'}
+          value={last ? formatInteger(last.rows_loaded) : '—'}
+          detail={last ? <LoadStatus status={last.status} /> : 'Nothing imported yet'}
         />
-      </KpiGrid>
+      </KpiStrip>
 
       <ImportCard
         onImported={(loadId) => {

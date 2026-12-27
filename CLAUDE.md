@@ -19,7 +19,8 @@ and add the action's label in `frontend/src/pages/AuditPage.jsx`. Never put a pa
   Errors are `HTTPException(status, "plain sentence for the user")`.
 - `frontend/src/` React. Pages in `pages/`, shared UI in `components/`, all HTTP calls through
   `lib/api.js` (`apiFetch`), data loading through `lib/useApiData.js`, role → pages in
-  `config/navigation.js`.
+  `config/navigation.js`. Dashboard sections in `components/dashboard/`, dark/light mode in `theme/ThemeContext.jsx`.
+- `backend/export.py` writes the dashboard as CSV, Excel or PDF from the data `routers/kpis.py` returns.
 - `db/models.py` star schema + users + ETL tables. `db/session.py` connection (reads `.env`).
 - `etl/source_format.py` sales file columns (shared by generator and ETL). `etl/pipeline.py` `run_load()` validates, cleans, loads and reconciles one file (R4/R5);
   `python -m etl.pipeline data/generated` loads every sample file. After any change to it, load the
@@ -32,7 +33,9 @@ and add the action's label in `frontend/src/pages/AuditPage.jsx`. Never put a pa
 ## Conventions
 - Database is MySQL 8: avoid reserved words as column names; SQL must also run on SQLite (used for quick tests).
 - KPI formulas live only in `backend/routers/kpis.py` (and `docs/data-model.md`); dashboards never recompute them.
-- UI: KPI cards top, charts middle, tables bottom. Use design tokens from `frontend/src/index.css`
-  (`bg-surface`, `text-muted`, `border-line`, `bg-brand`...), not raw Tailwind colors. Every data view
+- UI: KPI strip top, charts middle, tables bottom. Use design tokens from `frontend/src/index.css`
+  (`bg-surface`, `text-muted`, `border-line`, `bg-primary`...), not raw Tailwind colors.
+  No shadows, gradients or icon boxes; radius at most 6px, spacing in multiples of 4px. Numbers, dates and IDs use `num`;
+  statuses use `Status`. Text sizes only `text-xs/sm/base/lg/xl`. Check pages in dark and light mode. Every data view
   has a skeleton loading state, an empty state, and readable errors. Check pages at phone width.
 - Secrets only in `.env` (gitignored). Never print or commit passwords.

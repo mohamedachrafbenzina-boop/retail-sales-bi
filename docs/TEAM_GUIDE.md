@@ -1,6 +1,9 @@
 # Team guide: what is built, and how to start
 
-For Syrine and Yossri, from Achraf. 21 December 2026.
+For Syrine and Yossri, from Achraf. Last update: 27 December 2026.
+
+> **Already cloned before 27 December?** After `git pull`, run `pip install -r requirements.txt` (venv active)
+> and `npm install` in `frontend`: there are new packages for the charts and the PDF export.
 
 Read part 1 to know where the project is. Follow part 2 once, the day you get the GitHub invite.
 Part 3 is how we work together from then on.
@@ -9,8 +12,8 @@ Part 3 is how we work together from then on.
 
 ## Part 1. Where the project is
 
-**Sprint 1 is finished.** You can log in, manage users, import sales files, clean the bad rows,
-and see KPI cards on a dashboard. Everything runs on our own laptops: React in the browser,
+**Sprint 1 is finished, and the dashboard of Sprint 2 too.** You can log in, manage users, import
+sales files, clean the bad rows, and read and export a full sales dashboard, in dark or light mode. Everything runs on our own laptops: React in the browser,
 FastAPI as the server, MySQL as the database.
 
 ```
@@ -27,8 +30,9 @@ localhost:5173        localhost:8000
 | **Load monitor** (Admin) | Every imported file with its sales month, status (Loaded / Loaded, some rows rejected / Not loaded) and row counts. | R3 (part) |
 | **Import sales files** (Analyst) | Drop a `.csv` or `.xlsx` file. It is checked, cleaned and loaded into the database. Re-importing the same file adds nothing. | R4 |
 | **Cleaning + error report** (Analyst) | Bad rows are refused with the reason: missing field, invalid date, invalid number, negative quantity, duplicate. You can open each one, **fix it, and load it**. | R5 |
-| **KPIs + filters** (Analyst, Manager) | Revenue, gross margin, transactions, average basket, return rate. Filter by dates, store, category. | R7, R9 (cards), R13 |
-| **Audit log** (Admin) | Every login (and failed login, with the reason), user change, import and row fix: who, what, when. Filter by type, text and dates. | team addition |
+| **Executive dashboard** (Analyst, Manager) | KPIs, monthly trend, store ranking, best and worst products, comparison with the previous period or last year. Filter by dates, store, category. | R7, R9–R13 |
+| **Export** (Analyst, Manager) | The dashboard as PDF, Excel or CSV, with your filters. The Analyst can also export the rejected rows as CSV. | R14 |
+| **Audit log** (Admin) | Every login (and failed login, with the reason), user change, import, row fix and export: who, what, when. Filter by type, text and dates. | team addition |
 
 ### The sample data
 
@@ -47,11 +51,6 @@ If your numbers differ, something is wrong with your setup.
 
 | Requirement | What | Notes |
 |---|---|---|
-| R9 | Revenue trend chart on the dashboard | Placeholder already on the page |
-| R10 | Store ranking | Placeholder already on the page |
-| R11 | Best and worst products | Placeholder already on the page |
-| R12 | Compare two periods (this month vs last month…) | |
-| R14 | Export to PDF / Excel / CSV | |
 | R8 | Build and publish dashboards | |
 | R7 | A page that lists the KPI definitions | The API exists: `/kpis/definitions` |
 | R6 | Edit stores and products | Read-only today |
@@ -204,7 +203,7 @@ Nobody pushes straight to `main`. For each ClickUp task:
 ```powershell
 git checkout main
 git pull
-git checkout -b r9-trend-chart
+git checkout -b r7-kpi-definitions
 ```
 Use a short branch name with the requirement number.
 
@@ -212,8 +211,8 @@ Work, then save and send:
 
 ```powershell
 git add .
-git commit -m "Add monthly revenue trend chart (R9)"
-git push -u origin r9-trend-chart
+git commit -m "Add the KPI definitions page (R7)"
+git push -u origin r7-kpi-definitions
 ```
 
 Then on GitHub click **Compare & pull request**. The template asks what you did, how to test
@@ -234,7 +233,7 @@ npm run lint
 npm run build
 cd ..
 ```
-Both must pass. Then check in the browser that your page works, **also at phone width**.
+Both must pass. Then check in the browser that your page works, **also at phone width, and in dark and light mode**.
 
 And update `docs/PROGRESS.md`: what you built, which files, how you tested it.
 
@@ -244,13 +243,12 @@ And update `docs/PROGRESS.md`: what you built, which files, how you tested it.
 - **Every new page** goes into `frontend/src/config/navigation.js` with the roles that can see it.
 - **KPI formulas** live only in `backend/routers/kpis.py`. Charts, rankings and exports call the
   API, they never compute revenue or margin themselves. Otherwise two pages show two numbers.
-- **Use the shared components** in `frontend/src/components/` (Button, Card, KpiCard, DataTable,
-  EmptyState, Skeleton…) and the color names (`bg-surface`, `text-muted`, `bg-brand`), not raw colors.
+- **Use the shared components** in `frontend/src/components/` (Button, Card, KpiStrip, DataTable,
+  Status, EmptyState, Skeleton…) and the color names (`bg-surface`, `text-muted`, `bg-primary`), not raw colors.
 - **Every data view** has a loading state, an empty state and a readable error.
 - **Ask the team first** before changing `db/models.py` (the tables): it changes the import, every
   API and every dashboard.
-- Two of us building charts and rankings both touch `DashboardPage.jsx`: put your part in its
-  own component file and agree on who owns which section.
+- **A new dashboard section** gets its own file in `frontend/src/components/dashboard/`.
 
 The full "if you change this, tell that person" table is at the end of
 [`docs/PROGRESS.md`](PROGRESS.md).

@@ -1,9 +1,10 @@
-import { BarChart3, CircleAlert, Eye, EyeOff } from 'lucide-react'
+import { CircleAlert, Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { Button } from '../components/Button'
 import { TextField } from '../components/Field'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { HOME_BY_ROLE } from '../config/navigation'
 
 function validate({ username, password }) {
@@ -49,24 +50,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <span className="grid size-12 place-items-center rounded-xl bg-brand text-white shadow-sm">
-            <BarChart3 className="size-6" aria-hidden="true" />
-          </span>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink">Retail Sales BI</h1>
-          <p className="mt-1 text-sm text-muted">Log in to see your sales dashboards.</p>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="space-y-5 rounded-xl border border-line bg-surface p-6 shadow-sm"
-        >
+    <main className="grid min-h-screen grid-rows-[auto_1fr] px-4">
+      <div className="flex justify-end py-4">
+        <ThemeToggle />
+      </div>
+      <div className="w-full max-w-sm place-self-center pb-24">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 rounded-md border border-line bg-surface p-6">
+          <div className="-mx-6 mb-6 border-b border-line px-6 pb-6">
+            <h1 className="text-lg font-semibold tracking-[-0.02em] text-ink">Retail Sales BI</h1>
+            <p className="mt-1 text-sm text-secondary">Log in to see your sales dashboards.</p>
+          </div>
           {formError && (
-            <div className="flex gap-2 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger" role="alert">
-              <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <div className="flex gap-2 rounded-md border border-negative px-3 py-2 text-sm text-negative" role="alert">
+              <CircleAlert className="h-5 w-4 shrink-0" aria-hidden="true" />
               {formError}
             </div>
           )}
@@ -92,7 +88,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setShowPassword((s) => !s)}
-              className="absolute right-1.5 top-[1.9rem] rounded-md p-1.5 text-subtle hover:bg-sunken hover:text-ink"
+              className="absolute top-7 right-1 rounded-sm p-2 text-muted hover:bg-subtle hover:text-ink"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -102,7 +98,7 @@ export default function LoginPage() {
             {submitting ? 'Logging in…' : 'Log in'}
           </Button>
         </form>
-        <p className="mt-6 text-center text-xs text-subtle">
+        <p className="mt-4 text-center text-sm text-muted">
           No account? Ask your administrator to create one.
         </p>
       </div>

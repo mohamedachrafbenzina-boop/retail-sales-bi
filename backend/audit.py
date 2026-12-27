@@ -20,6 +20,8 @@ ACTIONS = (
     "file_imported",
     "import_failed",
     "row_corrected",
+    "dashboard_exported",
+    "errors_exported",
 )
 
 DETAIL_MAX = 500

@@ -38,7 +38,8 @@ function parseError(data, status) {
   return { message: `Something went wrong (error ${status}). Please try again.`, fieldErrors: {} }
 }
 
-export async function apiFetch(path, { method = 'GET', body, formData, signal } = {}) {
+// Sends the request with the token; throws an ApiError with a readable message if it fails.
+async function send(path, { method = 'GET', body, formData, signal } = {}) {
   const headers = {}
   const token = tokenStore.get()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -57,12 +58,28 @@ export async function apiFetch(path, { method = 'GET', body, formData, signal } 
     throw new ApiError(`Can't reach the server at ${API_URL}. Is the backend running?`, 0)
   }
 
-  const data = response.status === 204 ? null : await response.json().catch(() => null)
-  if (response.ok) return data
+  if (response.ok) return response
 
+  const data = await response.json().catch(() => null)
   if (response.status === 401 && path !== '/auth/login') handleUnauthorized()
   const { message, fieldErrors } = parseError(data, response.status)
   throw new ApiError(message, response.status, fieldErrors)
+}
+
+export async function apiFetch(path, options) {
+  const response = await send(path, options)
+  return response.status === 204 ? null : response.json().catch(() => null)
+}
+
+// Downloads a file from the API and saves it under `fileName`.
+export async function apiDownload(path, fileName) {
+  const response = await send(path)
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 // Builds "?a=1&b=x&b=y" from an object, skipping empty values.

@@ -1,27 +1,27 @@
 import { useId } from 'react'
 
 const controlClass = (hasError) =>
-  `block h-10 w-full rounded-lg border bg-surface px-3 text-sm text-ink placeholder:text-subtle transition-colors focus:outline-none focus:ring-2 ${
+  `block h-10 w-full rounded-md border bg-surface px-3 text-base text-ink placeholder:text-muted focus:outline-none focus:ring-1 disabled:opacity-50 sm:text-sm ${
     hasError
-      ? 'border-danger focus:border-danger focus:ring-danger/20'
-      : 'border-line-strong focus:border-brand focus:ring-brand/20'
+      ? 'border-negative focus:ring-negative'
+      : 'border-control focus:border-ink focus:ring-ink'
   }`
 
 // Label + control + hint or inline error, wired for screen readers.
 function FieldShell({ label, hint, error, id, children, className = '' }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-secondary">
         {label}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-message`} className="mt-1.5 text-sm text-danger" role="alert">
+        <p id={`${id}-message`} className="mt-1 text-sm text-negative" role="alert">
           {error}
         </p>
       ) : (
         hint && (
-          <p id={`${id}-message`} className="mt-1.5 text-sm text-subtle">
+          <p id={`${id}-message`} className="mt-1 text-sm text-muted">
             {hint}
           </p>
         )
@@ -30,7 +30,7 @@ function FieldShell({ label, hint, error, id, children, className = '' }) {
   )
 }
 
-export function TextField({ label, hint, error, className, ...inputProps }) {
+export function TextField({ label, hint, error, className, mono = false, ...inputProps }) {
   const id = useId()
   return (
     <FieldShell label={label} hint={hint} error={error} id={id} className={className}>
@@ -38,7 +38,7 @@ export function TextField({ label, hint, error, className, ...inputProps }) {
         id={id}
         aria-invalid={Boolean(error)}
         aria-describedby={error || hint ? `${id}-message` : undefined}
-        className={controlClass(Boolean(error))}
+        className={`${controlClass(Boolean(error))} ${mono || inputProps.type === 'date' ? 'num' : ''}`}
         {...inputProps}
       />
     </FieldShell>

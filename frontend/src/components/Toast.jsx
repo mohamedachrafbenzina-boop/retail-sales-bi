@@ -4,9 +4,9 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 const ToastContext = createContext(null)
 
 const STYLES = {
-  success: { icon: CircleCheck, className: 'text-success' },
-  error: { icon: CircleAlert, className: 'text-danger' },
-  info: { icon: Info, className: 'text-brand' },
+  success: { icon: CircleCheck, className: 'text-positive' },
+  error: { icon: CircleAlert, className: 'text-negative' },
+  info: { icon: Info, className: 'text-ink' },
 }
 
 // Short messages after an action ("User created", "Upload failed: ...").
@@ -47,17 +47,17 @@ export function ToastProvider({ children }) {
             <div
               key={id}
               role={type === 'error' ? 'alert' : 'status'}
-              className="pointer-events-auto flex w-full gap-3 rounded-xl border border-line bg-surface p-4 shadow-lg"
+              className="pointer-events-auto flex w-full gap-3 rounded-md border border-control bg-surface p-4"
             >
-              <Icon className={`mt-0.5 size-5 shrink-0 ${className}`} aria-hidden="true" />
+              <Icon className={`size-5 shrink-0 ${className}`} aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-ink">{title}</p>
-                {message && <p className="mt-0.5 text-sm text-muted">{message}</p>}
+                {message && <p className="text-sm text-secondary">{message}</p>}
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(id)}
-                className="-m-1 h-fit rounded-md p-1 text-subtle hover:bg-sunken hover:text-ink"
+                className="-m-1 h-fit rounded-sm p-1 text-muted hover:bg-subtle hover:text-ink"
                 aria-label="Dismiss notification"
               >
                 <X className="size-4" aria-hidden="true" />

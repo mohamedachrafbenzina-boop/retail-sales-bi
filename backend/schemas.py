@@ -127,6 +127,50 @@ class KpiSummary(BaseModel):
     return_rate: float | None
 
 
+class TrendMonth(BaseModel):
+    month: date  # first day of the month
+    revenue: float
+    gross_margin: float
+    transactions: int
+    partial: bool  # the data or the filter covers only part of this month
+
+
+class StoreSales(BaseModel):
+    store_code: str
+    store_name: str
+    city: str | None
+    revenue: float
+    gross_margin: float
+    margin_pct: float | None
+    transactions: int
+    average_basket: float | None
+
+
+class ProductSales(BaseModel):
+    product_code: str
+    product_name: str
+    category: str
+    revenue: float
+    margin_pct: float | None
+    quantity: int
+
+
+class ProductRanking(BaseModel):
+    best: list[ProductSales]
+    worst: list[ProductSales]  # lowest revenue first
+
+
+class KpiComparison(BaseModel):
+    date_from: date
+    date_to: date
+    previous_from: date
+    previous_to: date
+    comparable: bool  # False: the earlier period starts before the first sale we have
+    current: KpiSummary
+    previous: KpiSummary
+    change: dict[str, float | None]  # KPI -> 0.12 for +12% (points for margin_pct, return_rate)
+
+
 class KpiDefinition(BaseModel):
     key: str
     name: str
